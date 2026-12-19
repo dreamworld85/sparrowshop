@@ -7,7 +7,7 @@ import { sessionCustomerId } from "@/lib/customer-auth";
 import { razorpayKeys } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Your order · AURA", robots: { index: false } };
+export const metadata: Metadata = { title: "Your order", robots: { index: false } };
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ key?: string; paid?: string }> };
 

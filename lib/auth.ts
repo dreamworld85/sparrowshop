@@ -5,8 +5,10 @@
 export const ADMIN_COOKIE = "aura_admin";
 export const DEFAULT_PASSWORD = "aura-admin";
 
-export const adminPassword = () => process.env.ADMIN_PASSWORD || DEFAULT_PASSWORD;
-export const usingDefaultPassword = () => !process.env.ADMIN_PASSWORD;
+// spaces or a line break copied into the hosting panel by mistake are ignored
+const envPassword = () => (process.env.ADMIN_PASSWORD ?? "").trim();
+export const adminPassword = () => envPassword() || DEFAULT_PASSWORD;
+export const usingDefaultPassword = () => !envPassword();
 
 /** Session token = SHA-256 of the password (+ optional secret). Changing the password logs everyone out. */
 export async function adminToken(): Promise<string> {

@@ -28,7 +28,19 @@ export interface Appearance {
   footerLogoHeight: number;
   /** Show the store name as text beside an uploaded logo */
   showName: boolean;
+  /** Name shown in the header next to the logo (and in the footer) */
+  logoText: string;
+  /** Small line under the name in the header */
+  logoTagline: string;
+  /** Browser tab title for the home page; other pages add their own name in front */
+  siteTitle: string;
+  /** Short description for Google and link previews */
+  siteDescription: string;
+  /** Uploaded browser tab icon ("" = the built-in icon) */
+  favicon: string;
 }
+
+export const TEXT_LIMITS = { logoText: 24, logoTagline: 48, siteTitle: 70, siteDescription: 200 } as const;
 
 export const THEME_FIELDS: { key: keyof ThemeColors; cssVar: string; label: string; hint: string; onWhite?: boolean }[] = [
   { key: "header", cssVar: "deep", label: "Header", hint: "Main header bar, mobile menu and admin header (white text sits on it)" },
@@ -83,6 +95,12 @@ export const DEFAULT_APPEARANCE: Appearance = {
   headerLogoHeight: 40,
   footerLogoHeight: 44,
   showName: false,
+  logoText: "AURA",
+  logoTagline: "Everyday Living, Elevated",
+  siteTitle: "AURA — Everyday Living, Elevated",
+  siteDescription:
+    "Shop AURA's curated skincare, home decor, bags, apparel, floor mats and daily essentials. Free delivery on orders above ₹499.",
+  favicon: "",
 };
 
 export const LOGO_HEIGHT = { min: 24, max: 72 } as const;
@@ -114,8 +132,18 @@ export function normalizeAppearance(raw: unknown): Appearance {
     headerLogoHeight: height(r.headerLogoHeight, DEFAULT_APPEARANCE.headerLogoHeight),
     footerLogoHeight: height(r.footerLogoHeight, DEFAULT_APPEARANCE.footerLogoHeight),
     showName: !!r.showName,
+    logoText: text(r.logoText, TEXT_LIMITS.logoText, DEFAULT_APPEARANCE.logoText),
+    // an empty tagline is allowed (hides the line)
+    logoTagline: typeof r.logoTagline === "string" ? oneLine(r.logoTagline, TEXT_LIMITS.logoTagline) : DEFAULT_APPEARANCE.logoTagline,
+    siteTitle: text(r.siteTitle, TEXT_LIMITS.siteTitle, DEFAULT_APPEARANCE.siteTitle),
+    siteDescription: text(r.siteDescription, TEXT_LIMITS.siteDescription, DEFAULT_APPEARANCE.siteDescription),
+    favicon: cleanLogo(r.favicon),
   };
 }
+
+const oneLine = (v: string, max: number) => v.replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+/** A short line of text; falls back to the default when empty */
+const text = (v: unknown, max: number, fallback: string) => (typeof v === "string" && oneLine(v, max)) || fallback;
 
 /* ------------------------------------------------------------------ */
 /* Colour helpers                                                      */

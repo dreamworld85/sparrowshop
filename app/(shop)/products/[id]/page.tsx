@@ -15,10 +15,10 @@ async function find(id: string) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await find((await params).id);
-  if (!p) return { title: "Product not found · AURA" };
+  if (!p) return { title: "Product not found" };
   const offer = offerFor(p);
   return {
-    title: `${p.title} · AURA`,
+    title: p.title,
     description: (p.description || p.details || "").slice(0, 160) || `Buy ${p.title} at ₹${offer.price} from AURA.`,
     openGraph: { title: p.title, images: p.image && !p.image.startsWith("/api/") ? [p.image] : undefined },
   };

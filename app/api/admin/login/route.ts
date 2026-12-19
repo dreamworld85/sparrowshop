@@ -5,7 +5,7 @@ export async function POST(req: Request) {
   const { password } = (await req.json().catch(() => ({}))) as { password?: string };
   // small delay makes password guessing slower
   await new Promise((r) => setTimeout(r, 400));
-  if (typeof password !== "string" || password !== adminPassword()) {
+  if (typeof password !== "string" || password.trim() !== adminPassword()) {
     return NextResponse.json({ error: "That password isn't right." }, { status: 401 });
   }
   const res = NextResponse.json({ ok: true });

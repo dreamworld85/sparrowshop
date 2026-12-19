@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ImagePlus, LoaderCircle, RotateCcw, ShoppingBag, Search, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Globe, ImagePlus, LoaderCircle, RotateCcw, ShoppingBag, Search, Trash2, TriangleAlert } from "lucide-react";
 import Logo, { logoFor } from "@/components/Logo";
 import { useAdmin } from "@/components/admin/AdminContext";
 import { Button, Toggle, uploadImage } from "@/components/admin/ui";
-import { brand } from "@/data/products";
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_COLORS,
+  TEXT_LIMITS,
   LOGO_HEIGHT,
   THEME_FIELDS,
   THEME_PRESETS,
@@ -40,10 +40,14 @@ export default function AppearanceView() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-aura-ink">Appearance</h1>
-        <p className="text-sm text-aura-muted">Website colours and the logos in the header and footer. Changes save automatically and show on the shop when you refresh it.</p>
+        <p className="text-sm text-aura-muted">
+          Site name, browser tab, colours and logos. Changes save automatically and show on the shop when you refresh it.
+        </p>
       </div>
 
       <Preview a={a} />
+
+      <SiteIdentity a={a} set={set} />
 
       {/* Presets */}
       <section className="rounded-lg border border-black/5 bg-white p-5">
@@ -111,7 +115,7 @@ export default function AppearanceView() {
       <section className="rounded-lg border border-black/5 bg-white p-5">
         <h2 className="font-bold text-aura-ink">Logos</h2>
         <p className="mb-4 text-sm text-aura-muted">
-          Use a PNG or WebP with a transparent background. Without an upload, the built-in {brand.name} logo is shown.
+          Use a PNG or WebP with a transparent background. Without an upload, the built-in logo is shown.
         </p>
         <div className="grid gap-5 lg:grid-cols-2">
           <LogoField
@@ -120,6 +124,7 @@ export default function AppearanceView() {
             value={a.headerLogo}
             ground={a.colors.header}
             height={a.headerLogoHeight}
+            name={a.logoText}
             onChange={(v) => set({ headerLogo: v })}
             onHeight={(v) => set({ headerLogoHeight: v })}
           />
@@ -130,13 +135,14 @@ export default function AppearanceView() {
             fallback={a.headerLogo}
             ground={a.colors.footer}
             height={a.footerLogoHeight}
+            name={a.logoText}
             onChange={(v) => set({ footerLogo: v })}
             onHeight={(v) => set({ footerLogoHeight: v })}
           />
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-aura-canvas px-4 py-3">
           <div>
-            <p className="text-sm font-semibold text-aura-ink">Show “{brand.name}” as text next to the logo</p>
+            <p className="text-sm font-semibold text-aura-ink">Show “{a.logoText}” as text next to the logo</p>
             <p className="text-xs text-aura-muted">Turn on if your logo image is only an icon, without the name.</p>
           </div>
           <Toggle label="Show store name" checked={a.showName} onChange={(v) => set({ showName: v })} onLabel="On" offLabel="Off" />
@@ -147,11 +153,207 @@ export default function AppearanceView() {
             onClick={() => set({ headerLogo: "", footerLogo: "", headerLogoHeight: DEFAULT_APPEARANCE.headerLogoHeight, footerLogoHeight: DEFAULT_APPEARANCE.footerLogoHeight, showName: false })}
             className="mt-3 text-sm font-semibold text-aura-emerald hover:underline"
           >
-            Go back to the built-in {brand.name} logo
+            Go back to the built-in logo
           </button>
         )}
       </section>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+/** Turns any picture into a square 64×64 PNG for the browser tab (keeps transparency) */
+async function toFavicon(file: File): Promise<File> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, fail) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => fail(new Error("That file couldn't be read as an image."));
+      i.src = url;
+    });
+    const size = 64;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d")!;
+    const w = img.naturalWidth || size;
+    const h = img.naturalHeight || size;
+    const k = size / Math.max(w, h);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, (size - w * k) / 2, (size - h * k) / 2, w * k, h * k);
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
+    if (!blob) throw new Error("Couldn't prepare the icon.");
+    return new File([blob], "favicon.png", { type: "image/png" });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function TextField({
+  label,
+  hint,
+  value,
+  max,
+  multiline,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: string;
+  max: number;
+  multiline?: boolean;
+  placeholder?: string;
+  onChange: (v: string) => void;
+}) {
+  const cls = "w-full rounded-lg border border-black/15 bg-white px-3 py-2.5 text-sm text-aura-ink outline-none focus:border-aura-emerald";
+  return (
+    <label className="block">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="text-sm font-semibold text-aura-ink">{label}</span>
+        <span className={`text-[11px] ${value.length >= max ? "font-semibold text-red-600" : "text-aura-muted"}`}>
+          {value.length}/{max}
+        </span>
+      </span>
+      {multiline ? (
+        <textarea className={`${cls} mt-1 min-h-[76px] resize-y`} value={value} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <input className={`${cls} mt-1 h-11`} value={value} maxLength={max} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      )}
+      <span className="mt-1 block text-xs text-aura-muted">{hint}</span>
+    </label>
+  );
+}
+
+/** Site title, description, header text and browser-tab icon */
+function SiteIdentity({ a, set }: { a: Appearance; set: (patch: Partial<Appearance>) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const d = DEFAULT_APPEARANCE;
+
+  const upload = async (file?: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setError("Choose an image file (PNG, JPG, WebP, SVG or ICO).");
+    setError("");
+    setBusy(true);
+    try {
+      set({ favicon: await uploadImage(await toFavicon(file)) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changed =
+    a.logoText !== d.logoText || a.logoTagline !== d.logoTagline || a.siteTitle !== d.siteTitle || a.siteDescription !== d.siteDescription || !!a.favicon;
+
+  return (
+    <section className="rounded-lg border border-black/5 bg-white p-5">
+      <h2 className="font-bold text-aura-ink">Site identity</h2>
+      <p className="mb-4 text-sm text-aura-muted">The name beside your logo, the browser tab title and icon, and the text Google shows.</p>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              label="Name next to the logo"
+              hint="Shown in the header, footer, emails and policy pages."
+              value={a.logoText}
+              max={TEXT_LIMITS.logoText}
+              placeholder={d.logoText}
+              onChange={(v) => set({ logoText: v })}
+            />
+            <TextField
+              label="Line under the name"
+              hint="Small text in the header. Leave empty to hide it."
+              value={a.logoTagline}
+              max={TEXT_LIMITS.logoTagline}
+              placeholder={d.logoTagline}
+              onChange={(v) => set({ logoTagline: v })}
+            />
+          </div>
+          <TextField
+            label="Site title"
+            hint={`Shown on the browser tab and in Google results for the home page. Other pages show their own name first, e.g. “My Bag · ${a.logoText}”.`}
+            value={a.siteTitle}
+            max={TEXT_LIMITS.siteTitle}
+            placeholder={d.siteTitle}
+            onChange={(v) => set({ siteTitle: v })}
+          />
+          <TextField
+            label="Site description"
+            hint="One or two sentences for Google results and links shared on WhatsApp or Facebook."
+            value={a.siteDescription}
+            max={TEXT_LIMITS.siteDescription}
+            multiline
+            onChange={(v) => set({ siteDescription: v })}
+          />
+          {changed && (
+            <button
+              type="button"
+              onClick={() => set({ logoText: d.logoText, logoTagline: d.logoTagline, siteTitle: d.siteTitle, siteDescription: d.siteDescription, favicon: "" })}
+              className="text-sm font-semibold text-aura-emerald hover:underline"
+            >
+              Reset these to the original text and icon
+            </button>
+          )}
+        </div>
+
+        <div>
+          <p className="text-sm font-semibold text-aura-ink">Browser tab icon (favicon)</p>
+          <p className="mb-3 text-xs text-aura-muted">A square picture works best: your logo mark on its own. It&apos;s resized to 64 × 64 for you.</p>
+          {/* how it looks on a browser tab */}
+          <div className="rounded-t-lg bg-[#dee1e6] px-2 pt-2">
+            <div className="flex max-w-[260px] items-center gap-2 rounded-t-lg bg-white px-3 py-2">
+              {a.favicon ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={a.favicon} alt="" className="h-4 w-4 shrink-0 object-contain" />
+              ) : (
+                <Globe className="h-4 w-4 shrink-0 text-gray-500" />
+              )}
+              <span className="truncate text-xs text-gray-800">{a.siteTitle || d.siteTitle}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-b-lg border border-t-0 border-black/10 p-3">
+            <div className="grid h-14 w-14 shrink-0 place-items-center rounded-lg border border-black/10 bg-aura-canvas">
+              {busy ? (
+                <LoaderCircle className="h-5 w-5 animate-spin text-aura-muted" />
+              ) : a.favicon ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={a.favicon} alt="Current favicon" className="h-10 w-10 object-contain" />
+              ) : (
+                <Globe className="h-6 w-6 text-aura-muted" />
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => input.current?.click()} disabled={busy}>
+                <ImagePlus className="h-4 w-4" /> {a.favicon ? "Change" : "Upload icon"}
+              </Button>
+              {a.favicon && (
+                <Button variant="danger" onClick={() => set({ favicon: "" })}>
+                  <Trash2 className="h-4 w-4" /> Remove
+                </Button>
+              )}
+            </div>
+            <input
+              ref={input}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/gif,image/avif"
+              className="hidden"
+              onChange={(e) => {
+                upload(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </div>
+          {error && <p className="mt-2 text-xs font-medium text-red-600">{error}</p>}
+          <p className="mt-2 text-xs text-aura-muted">Browsers keep the old icon for a while. Refresh with Ctrl+F5 to see a new one.</p>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -211,7 +413,9 @@ function LogoField({
   height,
   onChange,
   onHeight,
+  name,
 }: {
+  name: string;
   title: string;
   hint: string;
   value: string;
@@ -254,7 +458,7 @@ function LogoField({
         }}
       >
         <div className="pointer-events-none">
-          <Logo src={shown} height={height} showTagline={false} />
+          <Logo src={shown} height={height} showTagline={false} name={name} />
         </div>
         {!value && fallback && <span className="absolute right-2 top-2 rounded bg-black/30 px-1.5 py-0.5 text-[10px] font-semibold">Same as header</span>}
         {busy && (
@@ -315,7 +519,7 @@ function Preview({ a }: { a: Appearance }) {
           Free delivery on orders above ₹499
         </div>
         <div className="flex items-center gap-3 px-4 py-3 text-white" style={{ background: c.header }}>
-          <Logo {...logoFor(a, "header")} height={Math.min(a.headerLogoHeight, 44)} showTagline={false} />
+          <Logo {...logoFor(a, "header")} height={Math.min(a.headerLogoHeight, 44)} />
           <div className="hidden h-9 flex-1 items-center gap-2 rounded-lg bg-white px-3 text-xs text-gray-400 sm:flex">
             <Search className="h-4 w-4" /> Search products
           </div>
@@ -367,7 +571,7 @@ function Preview({ a }: { a: Appearance }) {
           <span className="text-white">
             <Logo {...logoFor(a, "footer")} showTagline={false} />
           </span>
-          <span className="hidden text-xs sm:block">© {brand.name}</span>
+          <span className="hidden text-xs sm:block">© {a.logoText}</span>
         </div>
       </div>
     </section>

@@ -58,7 +58,7 @@ export default function Footer() {
         <div className="max-w-sm">
           <Logo {...logoFor(storefront.appearance, "footer")} />
           <p className="mt-4 text-sm leading-6">
-            {brand.name} is a direct-to-consumer lifestyle brand making skincare, home decor, bags and everyday essentials that
+            {storefront.appearance.logoText} is a direct-to-consumer lifestyle brand making skincare, home decor, bags and everyday essentials that
             feel good to live with — designed in India, priced honestly.
           </p>
           <form onSubmit={subscribe} className="mt-5 flex gap-2">
@@ -124,7 +124,7 @@ export default function Footer() {
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1320px] flex-col gap-4 px-4 pb-24 pt-6 text-xs lg:pb-6 sm:flex-row sm:items-center sm:justify-between lg:px-6">
           <p>
-            © {new Date().getFullYear()} {brand.name} Lifestyle. All rights reserved. ·{" "}
+            © {new Date().getFullYear()} {storefront.appearance.logoText}. All rights reserved. ·{" "}
             <Link href="/policies/privacy-policy" className="hover:text-white">Privacy</Link> ·{" "}
             <Link href="/policies/returns-refunds" className="hover:text-white">Returns</Link> ·{" "}
             <Link href="/policies/terms" className="hover:text-white">Terms</Link>

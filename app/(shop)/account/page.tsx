@@ -3,7 +3,7 @@ import AccountView from "@/components/shop/AccountView";
 import { authProviders } from "@/lib/social-auth";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "My account · AURA", robots: { index: false } };
+export const metadata: Metadata = { title: "My account", robots: { index: false } };
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const { next, error } = await searchParams;

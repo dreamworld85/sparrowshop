@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   if (!isPage(slug)) return {};
   const { pages } = await readContent();
-  return { title: `${pages[slug].title} — ${brand.name}` };
+  return { title: pages[slug].title };
 }
 
 /** **bold** inside a line */
@@ -36,10 +36,10 @@ function Rich({ text }: { text: string }) {
 export default async function PolicyPage({ params }: Params) {
   const { slug } = await params;
   if (!isPage(slug)) notFound();
-  const { pages, settings } = await readContent();
+  const { pages, settings, appearance } = await readContent();
   const page = pages[slug];
   const values = {
-    store: brand.name,
+    store: appearance.logoText,
     email: brand.supportEmail,
     phone: brand.supportPhone,
     returnDays: settings.returnDays,

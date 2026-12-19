@@ -13,3 +13,7 @@ out
 content/outbox/
 .vscode/
 sparrowshop/
+
+# database exports (customer data - never commit)
+*.sql
+*.sql.gz

@@ -13,9 +13,9 @@ export function siteUrl() {
   return /^https?:\/\//.test(u) ? u : `https://${u}`;
 }
 
-const COPY: Record<EmailStatus, { subject: (id: string) => string; title: string; line: (o: Order, s: Settings) => string; emoji: string }> = {
+const COPY: Record<EmailStatus, { subject: (id: string, store: string) => string; title: string; line: (o: Order, s: Settings) => string; emoji: string }> = {
   placed: {
-    subject: (id) => `Order placed: ${id} — thank you for shopping with ${brand.name}`,
+    subject: (id, store) => `Order placed: ${id} — thank you for shopping with ${store}`,
     title: "Thank you for your order!",
     line: (o) =>
       o.payment.method === "cod"
@@ -24,31 +24,31 @@ const COPY: Record<EmailStatus, { subject: (id: string) => string; title: string
     emoji: "🛍️",
   },
   confirmed: {
-    subject: (id) => `Your ${brand.name} order ${id} is confirmed`,
+    subject: (id, store) => `Your ${store} order ${id} is confirmed`,
     title: "Your order is confirmed",
     line: () => "Good news — we've confirmed your order and started getting it ready.",
     emoji: "✅",
   },
   packed: {
-    subject: (id) => `Your order ${id} is packed and ready to ship`,
+    subject: (id, store) => `Your order ${id} is packed and ready to ship`,
     title: "Your order is packed",
     line: () => "Your items are carefully packed and will be handed to our delivery partner soon.",
     emoji: "📦",
   },
   shipped: {
-    subject: (id) => `Your order ${id} is on its way`,
+    subject: (id, store) => `Your order ${id} is on its way`,
     title: "Your order is on its way",
     line: (_o, s) => `It's with our delivery partner now and should reach you in ${s.deliveryDaysMin}–${s.deliveryDaysMax} days.`,
     emoji: "🚚",
   },
   delivered: {
-    subject: (id) => `Delivered: your ${brand.name} order ${id}`,
+    subject: (id, store) => `Delivered: your ${store} order ${id}`,
     title: "Your order has been delivered",
     line: (_o, s) => `We hope you love it! If anything isn't right, you can request a return within ${s.returnDays} days.`,
     emoji: "🎉",
   },
   cancelled: {
-    subject: (id) => `Your order ${id} has been cancelled`,
+    subject: (id, store) => `Your order ${id} has been cancelled`,
     title: "Your order has been cancelled",
     line: (o) =>
       o.payment.method === "razorpay" && o.payment.status !== "pending"
@@ -69,6 +69,8 @@ const absImage = (src: string, base: string) => {
 export function orderEmail(order: Order, status: EmailStatus, ctx: { appearance: Appearance; settings: Settings }) {
   const base = siteUrl();
   const c = ctx.appearance.colors;
+  const store = ctx.appearance.logoText || brand.name;
+  const storeHtml = esc(store);
   const copy = COPY[status];
   const orderUrl = `${base}/orders/${order.id}?key=${order.accessKey}`;
   const firstName = esc(order.customer.name.split(" ")[0] || order.customer.name);
@@ -156,8 +158,8 @@ export function orderEmail(order: Order, status: EmailStatus, ctx: { appearance:
   <tr><td style="background:${c.header};padding:18px 28px">
     ${
       logo
-        ? `<img src="${esc(logo)}" height="36" alt="${brand.name}" style="display:block;height:36px">`
-        : `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="width:34px;height:34px;border-radius:9px;background:#ffd23f;text-align:center;${font};font-weight:800;color:${c.header};font-size:16px">${brand.name.slice(0, 1)}</td><td style="padding-left:10px;${font};font-size:20px;font-weight:800;letter-spacing:3px;color:#ffffff">${brand.name}</td></tr></table>`
+        ? `<img src="${esc(logo)}" height="36" alt="${storeHtml}" style="display:block;height:36px">`
+        : `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="width:34px;height:34px;border-radius:9px;background:#ffd23f;text-align:center;${font};font-weight:800;color:${c.header};font-size:16px">${esc(store.slice(0, 1))}</td><td style="padding-left:10px;${font};font-size:20px;font-weight:800;letter-spacing:3px;color:#ffffff">${storeHtml}</td></tr></table>`
     }
   </td></tr>
   <tr><td style="padding:30px 28px 8px;${font}">
@@ -189,7 +191,7 @@ export function orderEmail(order: Order, status: EmailStatus, ctx: { appearance:
   <tr><td style="background:${c.footer};padding:20px 28px;${font};font-size:12px;line-height:19px;color:rgba(255,255,255,.75)">
     Questions? Reply to this email, write to <a href="mailto:${brand.supportEmail}" style="color:#ffffff">${brand.supportEmail}</a> or call ${brand.supportPhone}.<br>
     <a href="${base}/policies/returns-refunds" style="color:#ffffff">Returns &amp; refunds</a> · <a href="${base}/policies/shipping-policy" style="color:#ffffff">Shipping</a> · <a href="${base}/policies/privacy-policy" style="color:#ffffff">Privacy</a><br>
-    © ${new Date().getFullYear()} ${brand.name} · ${brand.tagline}
+    © ${new Date().getFullYear()} ${storeHtml}${ctx.appearance.logoTagline ? ` · ${esc(ctx.appearance.logoTagline)}` : ""}
   </td></tr>
 </table></td></tr></table></body></html>`;
 
@@ -207,10 +209,10 @@ export function orderEmail(order: Order, status: EmailStatus, ctx: { appearance:
     "",
     `View your order: ${orderUrl}`,
     "",
-    `${brand.name} · ${brand.supportEmail} · ${brand.supportPhone}`,
+    `${store} · ${brand.supportEmail} · ${brand.supportPhone}`,
   ]
     .filter((l) => l !== "")
     .join("\n");
 
-  return { subject: copy.subject(order.id), html, text };
+  return { subject: copy.subject(order.id, store), html, text };
 }

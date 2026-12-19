@@ -4,7 +4,7 @@ import { razorpayKeys } from "@/lib/razorpay";
 import { readContent } from "@/lib/content";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Checkout · AURA", robots: { index: false } };
+export const metadata: Metadata = { title: "Checkout", robots: { index: false } };
 
 export default async function CheckoutPage() {
   const keys = razorpayKeys();

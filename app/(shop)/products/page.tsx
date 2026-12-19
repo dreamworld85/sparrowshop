@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import ProductListing, { type ListingParams } from "@/components/shop/ProductListing";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Shop all products · AURA" };
+export const metadata: Metadata = { title: "Shop all products" };
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
