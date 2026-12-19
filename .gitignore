@@ -13,3 +13,4 @@ out
 content/outbox/
 .vscode/
 sparrowshop/
+*.sql

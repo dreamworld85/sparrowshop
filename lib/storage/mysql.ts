@@ -78,6 +78,11 @@ async function createPool(): Promise<Pool> {
   const admin = await mysql.createConnection({ host: cfg.host, port: cfg.port, user: cfg.user, password: cfg.password });
   try {
     await admin.query(`CREATE DATABASE IF NOT EXISTS \`${cfg.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  } catch (e) {
+    // Shared hosts (Hostinger, cPanel) create the database in their panel and don't let
+    // the user run CREATE DATABASE. That's fine as long as it already exists.
+    const code = (e as { code?: string }).code;
+    if (code !== "ER_DBACCESS_DENIED_ERROR" && code !== "ER_ACCESS_DENIED_ERROR" && code !== "ER_SPECIFIC_ACCESS_DENIED_ERROR") throw e;
   } finally {
     await admin.end();
   }
