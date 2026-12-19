@@ -125,7 +125,7 @@ interface Otp {
   sentAt: number[];
 }
 const g = globalThis as unknown as { __auraOtp?: Map<string, Otp> };
-const otps = (g.__auraOtp ??= new Map());
+const otps: Map<string, Otp> = (g.__auraOtp ??= new Map<string, Otp>());
 const hashCode = (phone: string, code: string) => createHash("sha256").update(`${phone}:${code}`).digest("hex");
 
 export class OtpError extends Error {
