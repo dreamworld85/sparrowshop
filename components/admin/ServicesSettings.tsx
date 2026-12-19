@@ -48,7 +48,7 @@ export function OrderEmailSettings() {
     <section className="rounded-lg border border-black/5 bg-white p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 font-bold text-aura-ink">
-          <Mail className="h-4 w-4 text-aura-emerald" /> Order emails to customers
+          <Mail className="h-4 w-4 text-aura-emerald" /> Emails to customers
         </h2>
         <Toggle label="Order emails" checked={on} onChange={(v) => update((d) => void (d.settings.orderEmails = v))} onLabel="On" offLabel="Off" />
       </div>
@@ -65,6 +65,23 @@ export function OrderEmailSettings() {
           Email sending isn&apos;t set up yet. Until it is, emails are saved as files in <code>content/outbox</code> so you can open and check them.
         </Warn>
       )}
+
+      <div className="mt-4 divide-y divide-aura-line rounded-lg border border-aura-line">
+        {(
+          [
+            ["welcomeEmails", "Welcome email", "Sent once when someone creates an account (email, Google, Facebook, or when a mobile-number account adds its email)."],
+            ["signInAlerts", "New sign-in alert", "Sent each time a customer signs in, with the time, sign-in method and device, so they notice if it wasn't them."],
+          ] as const
+        ).map(([key, label, hint]) => (
+          <div key={key} className="flex items-center justify-between gap-4 px-4 py-3">
+            <span>
+              <b className="text-sm text-aura-ink">{label}</b>
+              <span className="block text-xs text-aura-muted">{hint}</span>
+            </span>
+            <Toggle label={label} checked={content.settings[key]} onChange={(v) => update((d) => void (d.settings[key] = v))} onLabel="On" offLabel="Off" />
+          </div>
+        ))}
+      </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <div className="rounded-lg border border-aura-line p-4">

@@ -153,6 +153,10 @@ export interface Settings {
   maxQtyPerItem: number;
   /** Email customers when their order is placed, confirmed, packed, shipped, delivered or cancelled */
   orderEmails: boolean;
+  /** Email a welcome message when someone creates an account */
+  welcomeEmails: boolean;
+  /** Email the customer each time their account is signed in to */
+  signInAlerts: boolean;
 }
 
 export interface StoreContent {
@@ -218,6 +222,8 @@ export const DEFAULT_SETTINGS: Settings = {
   returnDays: 7,
   maxQtyPerItem: 10,
   orderEmails: true,
+  welcomeEmails: true,
+  signInAlerts: true,
 };
 
 export const INDIAN_STATES = [
@@ -546,6 +552,8 @@ export function normalizeContent(raw: unknown): StoreContent {
     returnDays: Math.round(num(st.returnDays, 0, 90)),
     maxQtyPerItem: Math.round(num(st.maxQtyPerItem, 1, 99)) || 10,
     orderEmails: st.orderEmails !== false,
+    welcomeEmails: st.welcomeEmails !== false,
+    signInAlerts: st.signInAlerts !== false,
   };
 
   return {

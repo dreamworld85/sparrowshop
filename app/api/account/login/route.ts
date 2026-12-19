@@ -1,4 +1,5 @@
 import { readCustomers } from "@/lib/content";
+import { notifyAccount } from "@/lib/account-email";
 import { checkPassword, startSession, toPublic } from "@/lib/customer-auth";
 
 export async function POST(req: Request) {
@@ -12,5 +13,6 @@ export async function POST(req: Request) {
       { status: 401 }
     );
   await startSession(c.id);
+  void notifyAccount("signin", c, "email", req.headers.get("user-agent"));
   return Response.json({ customer: toPublic(c) });
 }

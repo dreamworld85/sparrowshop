@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { startSession } from "@/lib/customer-auth";
 import { OAUTH_COOKIE, customerForProfile, fetchProfile, safeNext, type Provider } from "@/lib/social-auth";
+import { notifyAccount } from "@/lib/account-email";
 import { siteUrl } from "@/lib/order-email";
 
 /** Google / Facebook send the shopper back here after they approve */
@@ -25,8 +26,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
 
   try {
     const profile = await fetchProfile(provider as Provider, code);
-    const customer = await customerForProfile(profile);
+    const { customer, isNew } = await customerForProfile(profile);
     await startSession(customer.id);
+    void notifyAccount(isNew ? "welcome" : "signin", customer, provider as Provider, req.headers.get("user-agent"));
     return Response.redirect(`${siteUrl()}${safeNext(saved.next)}`, 302);
   } catch (e) {
     console.error(`[sign-in] ${provider} failed`, e);

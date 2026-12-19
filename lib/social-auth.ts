@@ -92,6 +92,7 @@ export async function fetchProfile(p: Provider, code: string): Promise<Profile> 
 /** Finds the customer for a Google/Facebook profile — by that account, then by email — or creates one */
 export function customerForProfile(pr: Profile) {
   return tx((db) => {
+    let isNew = false;
     let c = db.customers.find((x) => x.providers?.[pr.provider] === pr.id);
     if (!c && pr.email && pr.emailVerified) {
       c = db.customers.find((x) => x.email === pr.email);
@@ -109,8 +110,9 @@ export function customerForProfile(pr: Profile) {
         providers: { [pr.provider]: pr.id },
       } satisfies Customer;
       db.customers.push(c);
+      isNew = true;
     }
-    return c;
+    return { customer: c, isNew };
   }, ["customers"]);
 }
 

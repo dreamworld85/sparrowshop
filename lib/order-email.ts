@@ -58,10 +58,10 @@ const COPY: Record<EmailStatus, { subject: (id: string, store: string) => string
   },
 };
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Email clients need full links; SVG pictures don't show in Gmail, so those get a tile instead */
-const absImage = (src: string, base: string) => {
+export const absImage = (src: string, base: string) => {
   if (!src || /\.svg(\?|$)/i.test(src)) return "";
   return /^https?:\/\//.test(src) ? src : `${base}${src.startsWith("/") ? "" : "/"}${src}`;
 };

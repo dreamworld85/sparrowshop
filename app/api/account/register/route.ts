@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import { tx } from "@/lib/content";
 import { hashPassword, startSession, toPublic } from "@/lib/customer-auth";
+import { notifyAccount } from "@/lib/account-email";
 import { EMAIL_RE, PHONE_RE, cleanPhone, type Customer } from "@/data/orders";
 
 export async function POST(req: Request) {
@@ -23,5 +24,6 @@ export async function POST(req: Request) {
   }, ["customers"]);
   if (!created) return Response.json({ error: "An account with this email already exists. Try signing in." }, { status: 409 });
   await startSession(created.id);
+  void notifyAccount("welcome", created, "email");
   return Response.json({ customer: toPublic(created) });
 }
