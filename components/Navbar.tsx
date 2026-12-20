@@ -50,6 +50,7 @@ export default function Navbar() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [menu, setMenu] = useState<"all" | "more" | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
 
   const results = useMemo(() => searchProducts(storefront.products, categories, query), [storefront.products, categories, query]);
   const matchedCategories = useMemo(() => {
@@ -67,6 +68,8 @@ export default function Navbar() {
   useEffect(() => {
     const close = (e: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) setSearchOpen(false);
+      // a click anywhere outside the category bar closes its menu
+      if (navRef.current && !navRef.current.contains(e.target as Node)) setMenu(null);
     };
     const esc = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -244,7 +247,7 @@ export default function Navbar() {
       </div>
 
       {/* Sub navigation */}
-      <nav className="relative border-b border-aura-line bg-white">
+      <nav ref={navRef} onMouseLeave={() => setMenu(null)} className="relative border-b border-aura-line bg-white">
         <div className="no-scrollbar mx-auto flex max-w-[1320px] items-center gap-1 overflow-x-auto px-4 text-sm font-medium text-aura-ink lg:px-6">
           <button
             onClick={() => setMenu((m) => (m === "all" ? null : "all"))}
@@ -258,12 +261,12 @@ export default function Navbar() {
           </button>
           <span className="mx-1 h-5 w-px shrink-0 bg-aura-line" />
           {quickLinks.map((l) => (
-            <Link key={l.label} href={l.href} className="shrink-0 rounded-full px-3 py-3 transition hover:text-aura-terracotta">
+            <Link key={l.label} href={l.href} onClick={() => setMenu(null)} className="shrink-0 rounded-full px-3 py-3 transition hover:text-aura-terracotta">
               {l.label}
             </Link>
           ))}
           {navCategories.map((c) => (
-            <Link key={c.id} href={categoryHref(c.id)} className="shrink-0 rounded-full px-3 py-3 transition hover:text-aura-terracotta">
+            <Link key={c.id} href={categoryHref(c.id)} onClick={() => setMenu(null)} className="shrink-0 rounded-full px-3 py-3 transition hover:text-aura-terracotta">
               {c.label}
             </Link>
           ))}
@@ -287,13 +290,14 @@ export default function Navbar() {
                 .filter(({ cat }) => menu === "all" || moreIds.has(cat.id))
                 .map(({ cat, subs }) => (
                   <div key={cat.id} className="min-w-0">
-                    <Link href={categoryHref(cat.id)} className="block rounded-lg px-3 py-1.5 text-sm font-bold text-aura-ink transition hover:bg-aura-sage hover:text-aura-emerald">
+                    <Link href={categoryHref(cat.id)} onClick={() => setMenu(null)} className="block rounded-lg px-3 py-1.5 text-sm font-bold text-aura-ink transition hover:bg-aura-sage hover:text-aura-emerald">
                       {cat.label}
                     </Link>
                     {subs.map((s) => (
                       <Link
                         key={s.id}
                         href={categoryHref(s.id)}
+                        onClick={() => setMenu(null)}
                         className="block truncate rounded-lg px-3 py-1 text-[13px] text-aura-muted transition hover:bg-aura-sage hover:text-aura-emerald"
                       >
                         {s.label}
@@ -302,7 +306,7 @@ export default function Navbar() {
                   </div>
                 ))}
               {menu === "all" && (
-                <Link href="/products" className="self-start rounded-lg px-3 py-1.5 text-left text-sm font-semibold text-aura-terracotta hover:bg-aura-peach">
+                <Link href="/products" onClick={() => setMenu(null)} className="self-start rounded-lg px-3 py-1.5 text-left text-sm font-semibold text-aura-terracotta hover:bg-aura-peach">
                   View everything →
                 </Link>
               )}

@@ -51,7 +51,7 @@ export default function TopBar() {
             className="flex items-center gap-1.5 rounded-md py-1 transition hover:text-white"
             aria-expanded={open}
           >
-            <MapPin className="h-3.5 w-3.5 text-aura-terracotta" />
+            <MapPin className="h-3.5 w-3.5 text-[#ffd60a]" />
             <span className="hidden sm:inline">Deliver to:</span>
             <span className="font-semibold text-white">
               {pincode ? `${cityOf(pincode) ? `${cityOf(pincode)} ` : ""}${pincode}` : "Enter pincode"}
@@ -94,7 +94,7 @@ export default function TopBar() {
         </div>
 
         <p className="hidden items-center gap-2 truncate md:flex">
-          <Truck className="h-4 w-4 text-aura-terracotta" />
+          <Truck className="h-4 w-4 text-[#ffd60a]" />
           {freeAbove > 0 ? `Free delivery on orders above ${formatPrice(freeAbove)}` : "Free delivery on every order"}
         </p>
 
