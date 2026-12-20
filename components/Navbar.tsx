@@ -211,7 +211,7 @@ export default function Navbar() {
       <div className="bg-aura-deep text-white">
         <div className="mx-auto flex max-w-[1320px] flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 lg:flex-nowrap lg:gap-8 lg:px-6">
           <div className="flex items-center gap-2">
-            <button onClick={() => setDrawerOpen(true)} className="-ml-2 rounded-full p-2 transition hover:bg-white/10" aria-label="Open menu">
+            <button onClick={() => setDrawerOpen(true)} className="-ml-2 rounded-full p-2 transition hover:bg-white/10 lg:hidden" aria-label="Open menu">
               <Menu className="h-6 w-6" />
             </button>
             <Logo {...logoFor(storefront.appearance, "header")} />
