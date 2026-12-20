@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import { readContent } from "@/lib/content";
 import { DEFAULT_APPEARANCE } from "@/data/theme";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap", weight: ["500", "600"] });
+/* The font is loaded by the browser from Google Fonts (not downloaded during the build,
+   so a slow connection on the build server can't make the deploy fail). */
+const FONT_URL = "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap";
 
 /** Site title, description and browser-tab icon come from Admin → Appearance → Site identity */
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,7 +29,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-IN" className={`${jakarta.variable} ${fraunces.variable}`}>
+    <html lang="en-IN">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href={FONT_URL} />
+      </head>
       <body className="font-sans">{children}</body>
     </html>
   );
