@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BadgePercent, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Minus, Plus, RotateCcw, Share2, ShieldCheck, ShoppingBag, Truck, Zap } from "lucide-react";
+import { BadgePercent, CircleX, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Minus, Plus, RotateCcw, Share2, ShieldCheck, ShoppingBag, Truck, Zap } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import PincodeBox from "@/components/shop/PincodeBox";
 import ProductCard, { DiscountBadge, Rating, WishlistButton } from "@/components/ProductCard";
@@ -16,6 +16,8 @@ import {
   rootCategoryId,
   aboutItemPoints,
   deliveryCharge,
+  ownFee,
+  productFee,
   regionForPincode,
   regionName,
   deliveryWindow,
@@ -141,6 +143,37 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
   const region = regionForPincode(pincode);
   // delivery charge if this item (at the chosen quantity) were ordered on its own
   const deliveryFee = deliveryCharge(s, [{ product: p, qty }], price * qty, region);
+  const feeText = (n: number) => (n ? formatPrice(n) : "free");
+  const codOff = !s.codEnabled || p.codAvailable === false;
+  const returnsOff = p.returnsAvailable === false;
+  /** Cash on Delivery and returns lines; "not available" is shown in red */
+  const codReturnLines = (onlyWarnings = false) => (
+    <>
+      {codOff ? (
+        <li className="flex gap-2 font-semibold text-red-600">
+          <CircleX className="mt-0.5 h-4 w-4 shrink-0" /> Cash on Delivery not available
+        </li>
+      ) : (
+        !onlyWarnings && (
+          <li className="flex gap-2">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-aura-muted" /> Cash on Delivery available
+          </li>
+        )
+      )}
+      {returnsOff ? (
+        <li className="flex gap-2 font-semibold text-red-600">
+          <CircleX className="mt-0.5 h-4 w-4 shrink-0" /> No returns on this product
+        </li>
+      ) : (
+        !onlyWarnings &&
+        s.returnDays > 0 && (
+          <li className="flex gap-2">
+            <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-aura-muted" /> {s.returnDays}-day easy returns
+          </li>
+        )
+      )}
+    </>
+  );
 
   return (
     <main className="mx-auto max-w-[1320px] px-0 pb-28 sm:px-4 lg:px-6 lg:pb-10">
@@ -416,28 +449,25 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
                   <span>
                     Delivery charge ({regionName(region)}):{" "}
                     {deliveryFee ? <b className="text-aura-ink">{formatPrice(deliveryFee)}</b> : <b className="text-aura-emerald">FREE</b>}
-                    {deliveryFee > 0 && s.freeShippingAbove > 0 && !p.shippingCharge && <span className="text-aura-muted"> · free above {formatPrice(s.freeShippingAbove)}</span>}
+                    {deliveryFee > 0 && s.freeShippingAbove > 0 && ownFee(p, region) === undefined && (
+                      <span className="text-aura-muted"> · free above {formatPrice(s.freeShippingAbove)}</span>
+                    )}
                   </span>
                 ) : (
                   <span>
-                    Delivery: {formatPrice(s.shippingFeeKerala)} in Kerala, {formatPrice(s.shippingFee)} outside Kerala
-                    {p.shippingCharge ? ` + ${formatPrice(p.shippingCharge)} per item` : ""}
-                    {s.freeShippingAbove > 0 && !p.shippingCharge ? ` · free above ${formatPrice(s.freeShippingAbove)}` : ""}
+                    Delivery: {feeText(productFee(s, p, "kerala"))} in Kerala, {feeText(productFee(s, p, "other"))} outside Kerala
+                    {s.freeShippingAbove > 0 && p.shippingKerala === undefined && p.shippingOutside === undefined ? ` · free above ${formatPrice(s.freeShippingAbove)}` : ""}
                   </span>
                 )}
               </li>
-              {s.codEnabled && (
-                <li className="flex gap-2">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-aura-muted" /> Cash on Delivery available
-                </li>
-              )}
-              {s.returnDays > 0 && (
-                <li className="flex gap-2">
-                  <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-aura-muted" /> {s.returnDays}-day easy returns
-                </li>
-              )}
+              {codReturnLines()}
             </ul>
           </div>
+          )}
+          {!s.showDeliveryBox && (codOff || returnsOff) && (
+            <ul className="mt-4 space-y-2 text-sm">
+              {codReturnLines(true)}
+            </ul>
           )}
 
           {/* highlights + description */}

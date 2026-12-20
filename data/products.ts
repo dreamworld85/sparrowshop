@@ -78,8 +78,14 @@ export interface Product {
   links?: MarketLinks;
   /** This product never adds a delivery charge */
   freeShipping?: boolean;
-  /** Extra delivery charge for each unit of this product, on top of the normal charge (₹, 0 = none) */
-  shippingCharge?: number;
+  /** This product's own delivery charge for Kerala pincodes (₹). Not set = the store's Kerala charge */
+  shippingKerala?: number;
+  /** This product's own delivery charge outside Kerala (₹). Not set = the store's outside-Kerala charge */
+  shippingOutside?: number;
+  /** false = Cash on Delivery can't be used for an order with this product */
+  codAvailable?: boolean;
+  /** false = this product can't be returned */
+  returnsAvailable?: boolean;
 }
 
 export type Marketplace = "amazon" | "flipkart" | "meesho";
@@ -241,7 +247,7 @@ export interface Storefront {
 export const brand = {
   name: "AURA",
   tagline: "Everyday Living, Elevated",
-  supportEmail: "care@aura.in",
+  supportEmail: "eversell@greensparrows.com",
   supportPhone: "+91 94951 26132",
   whatsapp: "+91 94951 26132",
 };
@@ -475,18 +481,39 @@ export const regionFee = (s: Settings, r: ShipRegion | null) => (r === "kerala" 
  * - the normal charge (Kerala / outside Kerala) applies once, unless the order reaches the free-delivery amount;
  * - each product's own extra charge is added per unit.
  */
+/** A product's own delivery charge for a region, or undefined when it uses the store's charge */
+export function ownFee(p: Pick<Product, "shippingKerala" | "shippingOutside"> | undefined, region: ShipRegion | null) {
+  return region === "kerala" ? p?.shippingKerala : p?.shippingOutside;
+}
+
+/** The delivery charge shown for one product (its own charge, or the store's) */
+export function productFee(s: Settings, p: Pick<Product, "shippingKerala" | "shippingOutside"> | undefined, region: ShipRegion | null) {
+  return ownFee(p, region) ?? regionFee(s, region);
+}
+
+/**
+ * Delivery charge for an order. The bag ships as one parcel, so the highest charge
+ * among its items is used:
+ * - free-delivery products add nothing (a bag of only those pays 0);
+ * - products with their own Kerala / outside-Kerala charge always pay it;
+ * - other products pay the store's charge, which is waived above "Free delivery above".
+ */
 export function deliveryCharge(
   s: Settings,
-  items: { product?: Pick<Product, "freeShipping" | "shippingCharge">; qty: number }[],
+  items: { product?: Pick<Product, "freeShipping" | "shippingKerala" | "shippingOutside">; qty: number }[],
   amount: number,
   region: ShipRegion | null
 ) {
   const paying = items.filter((i) => i.qty > 0 && !i.product?.freeShipping);
   if (!paying.length || amount <= 0) return 0;
-  // "free delivery above" set to 0 means delivery is always free
-  const base = s.freeShippingAbove <= 0 || amount >= s.freeShippingAbove ? 0 : regionFee(s, region);
-  const extra = paying.reduce((t, i) => t + (i.product?.shippingCharge ?? 0) * i.qty, 0);
-  return base + extra;
+  // "free delivery above" set to 0 means the store's charge is never added
+  const storeFree = s.freeShippingAbove <= 0 || amount >= s.freeShippingAbove;
+  let fee = 0;
+  for (const i of paying) {
+    const own = ownFee(i.product, region);
+    fee = Math.max(fee, own ?? (storeFree ? 0 : regionFee(s, region)));
+  }
+  return fee;
 }
 
 export function deliveryWindow(s: Settings, from = new Date()) {
@@ -547,6 +574,8 @@ export const num = (v: unknown, min = 0, max = 10_000_000) => {
   const n = typeof v === "number" ? v : parseFloat(String(v));
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
 };
+/** An optional ₹ charge: empty / missing stays "not set" (undefined), 0 is a real "free" */
+const optFee = (v: unknown) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? undefined : Math.round(num(v, 0, 100000)));
 const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 const hexRe = /^#[0-9a-f]{6}$/i;
 
@@ -595,7 +624,10 @@ function normalizeProduct(p: any): Product {
       MARKETPLACES.map((m) => [m.id, cleanMarketLink(m.id, p?.links?.[m.id])]).filter(([, v]) => v)
     ) as MarketLinks,
     freeShipping: p?.freeShipping === true,
-    shippingCharge: Math.round(num(p?.shippingCharge, 0, 100000)),
+    shippingKerala: optFee(p?.shippingKerala),
+    shippingOutside: optFee(p?.shippingOutside),
+    codAvailable: p?.codAvailable !== false,
+    returnsAvailable: p?.returnsAvailable !== false,
   };
 }
 

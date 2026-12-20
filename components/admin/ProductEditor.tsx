@@ -422,7 +422,7 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
 
           {/* ---------------- delivery ---------------- */}
           <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
-            <legend className="px-1 text-sm font-semibold text-aura-ink">Delivery</legend>
+            <legend className="px-1 text-sm font-semibold text-aura-ink">Delivery, COD &amp; returns</legend>
             <label className="flex cursor-pointer items-start gap-3">
               <input
                 type="checkbox"
@@ -436,21 +436,60 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
               </span>
             </label>
             <div className={`mt-4 grid gap-4 sm:grid-cols-2 ${p.freeShipping ? "pointer-events-none opacity-50" : ""}`}>
-              <Field
-                label="Extra delivery charge (₹ per item)"
-                hint={`Added on top of the normal charge (Kerala ${formatPrice(content.settings.shippingFeeKerala)}, outside ${formatPrice(content.settings.shippingFee)}). Use for heavy or bulky items. 0 = none.`}
-              >
+              <Field label="Delivery charge in Kerala (₹)" hint={`Pincodes 670xxx–695xxx. Leave empty to use the store charge (${formatPrice(content.settings.shippingFeeKerala)}, free above ${formatPrice(content.settings.freeShippingAbove)}).`}>
                 <input
                   className={inputCls}
                   type="number"
                   min={0}
                   inputMode="numeric"
                   disabled={!!p.freeShipping}
-                  value={p.shippingCharge || ""}
-                  placeholder="0"
-                  onChange={(e) => set("shippingCharge", num(e.target.value))}
+                  value={p.shippingKerala ?? ""}
+                  placeholder={`${content.settings.shippingFeeKerala} (store charge)`}
+                  onChange={(e) => set("shippingKerala", e.target.value === "" ? undefined : num(e.target.value))}
                 />
               </Field>
+              <Field label="Delivery charge outside Kerala (₹)" hint={`Rest of India. Leave empty to use the store charge (${formatPrice(content.settings.shippingFee)}, free above ${formatPrice(content.settings.freeShippingAbove)}).`}>
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  disabled={!!p.freeShipping}
+                  value={p.shippingOutside ?? ""}
+                  placeholder={`${content.settings.shippingFee} (store charge)`}
+                  onChange={(e) => set("shippingOutside", e.target.value === "" ? undefined : num(e.target.value))}
+                />
+              </Field>
+            </div>
+            <p className="mt-2 text-xs text-aura-muted">
+              Shoppers see the charge for their pincode. A charge typed here is always added, even above the free-delivery amount. When the bag has several products, the highest charge is used once.
+            </p>
+
+            <div className="mt-4 grid gap-3 border-t border-aura-line pt-4 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-aura-emerald"
+                  checked={p.codAvailable !== false}
+                  onChange={(e) => set("codAvailable", e.target.checked)}
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-aura-ink">Cash on Delivery available</span>
+                  <span className="block text-xs text-aura-muted">Untick to show “Cash on Delivery not available” in red. A bag with this product must be paid online.</span>
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-aura-emerald"
+                  checked={p.returnsAvailable !== false}
+                  onChange={(e) => set("returnsAvailable", e.target.checked)}
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-aura-ink">Returns available</span>
+                  <span className="block text-xs text-aura-muted">Untick to show “No returns on this product” in red.</span>
+                </span>
+              </label>
             </div>
           </fieldset>
 

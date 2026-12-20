@@ -366,8 +366,10 @@ export default function CheckoutView({ razorpay }: { razorpay: { available: bool
                 note={
                   !storefront.settings.codEnabled
                     ? "Not available"
-                    : !quote.codAvailable
-                      ? `Not available for orders above ${formatPrice(storefront.settings.codMaxOrder)}`
+                    : quote.codBlockedBy?.length
+                      ? `Not available for ${quote.codBlockedBy.length === 1 ? quote.codBlockedBy[0] : `${quote.codBlockedBy.length} items in your bag`}`
+                      : !quote.codAvailable
+                        ? `Not available for orders above ${formatPrice(storefront.settings.codMaxOrder)}`
                       : storefront.settings.codFee
                         ? `${formatPrice(storefront.settings.codFee)} handling fee`
                         : "Pay in cash or UPI when it arrives"

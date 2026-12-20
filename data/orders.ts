@@ -132,6 +132,8 @@ export interface Quote {
   shippingRegion: ShipRegion | null;
   codFee: number;
   codAvailable: boolean;
+  /** Names of items in the bag that can't be paid by Cash on Delivery */
+  codBlockedBy: string[];
   total: number;
   /** false when a line is out of stock / missing */
   ok: boolean;
@@ -214,7 +216,8 @@ export function computeQuote(
   const shippingRegion = regionForPincode(opts.pincode);
   const shipping = subtotal === 0 ? 0 : deliveryCharge(settings, valid.map((l) => ({ product: byId.get(l.productId), qty: l.qty })), afterCoupon, shippingRegion);
   const preCod = afterCoupon + shipping;
-  const codAvailable = settings.codEnabled && (settings.codMaxOrder <= 0 || preCod <= settings.codMaxOrder);
+  const codBlockedBy = [...new Set(valid.map((l) => byId.get(l.productId)).filter((p) => p && p.codAvailable === false).map((p) => p!.title))];
+  const codAvailable = settings.codEnabled && !codBlockedBy.length && (settings.codMaxOrder <= 0 || preCod <= settings.codMaxOrder);
   const codFee = opts.payment === "cod" && codAvailable ? settings.codFee : 0;
 
   return {
@@ -229,6 +232,7 @@ export function computeQuote(
     shippingRegion,
     codFee,
     codAvailable,
+    codBlockedBy,
     total: preCod + codFee,
     ok: out.length > 0 && out.every((l) => !l.problem),
   };
