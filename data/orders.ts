@@ -4,7 +4,10 @@
  * again when an order is placed, so prices sent from the browser are never trusted.
  */
 import {
+  deliveryCharge,
   hasVariants,
+  regionForPincode,
+  type ShipRegion,
   stockOf,
   variantLabel,
   type Coupon,
@@ -125,6 +128,8 @@ export interface Quote {
   coupon?: { code: string; discount: number; description: string };
   couponError?: string;
   shipping: number;
+  /** Which delivery charge was used: Kerala, outside Kerala, or null when no pincode was given */
+  shippingRegion: ShipRegion | null;
   codFee: number;
   codAvailable: boolean;
   total: number;
@@ -144,7 +149,7 @@ export function computeQuote(
   products: ShopProduct[],
   settings: Settings,
   lines: CartLine[],
-  opts: { coupon?: Coupon | null; couponCode?: string; couponUses?: number; payment?: PaymentMethod; today?: string } = {}
+  opts: { coupon?: Coupon | null; couponCode?: string; couponUses?: number; payment?: PaymentMethod; today?: string; pincode?: string } = {}
 ): Quote {
   const byId = new Map(products.map((p) => [p.id, p]));
   const merged = new Map<string, CartLine>();
@@ -206,7 +211,8 @@ export function computeQuote(
   }
 
   const afterCoupon = subtotal - (coupon?.discount ?? 0);
-  const shipping = subtotal === 0 || afterCoupon >= settings.freeShippingAbove ? 0 : settings.shippingFee;
+  const shippingRegion = regionForPincode(opts.pincode);
+  const shipping = subtotal === 0 ? 0 : deliveryCharge(settings, valid.map((l) => ({ product: byId.get(l.productId), qty: l.qty })), afterCoupon, shippingRegion);
   const preCod = afterCoupon + shipping;
   const codAvailable = settings.codEnabled && (settings.codMaxOrder <= 0 || preCod <= settings.codMaxOrder);
   const codFee = opts.payment === "cod" && codAvailable ? settings.codFee : 0;
@@ -220,6 +226,7 @@ export function computeQuote(
     coupon,
     couponError,
     shipping,
+    shippingRegion,
     codFee,
     codAvailable,
     total: preCod + codFee,

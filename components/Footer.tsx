@@ -6,6 +6,7 @@ import Logo, { logoFor } from "@/components/Logo";
 import { useStore } from "@/context/StoreContext";
 import { brand, topCategories } from "@/data/products";
 import Link from "next/link";
+import { WhatsAppIcon, whatsappLink } from "@/components/WhatsAppButton";
 
 const perks = [
   { icon: Truck, title: "Fast delivery", text: "Across India, tracked end to end" },
@@ -21,7 +22,6 @@ const support = [
   { label: "Returns & refunds", href: "/policies/returns-refunds" },
   { label: "Privacy policy", href: "/policies/privacy-policy" },
 ];
-const company = ["Our Story", "Sustainability", "Artisan Partners", "Careers", "Journal"];
 const payments = ["UPI", "Visa", "Mastercard", "RuPay", "Paytm", "Net Banking", "COD"];
 
 export default function Footer() {
@@ -42,7 +42,7 @@ export default function Footer() {
         <div className="mx-auto grid max-w-[1320px] grid-cols-2 gap-6 px-4 py-8 lg:grid-cols-4 lg:px-6">
           {perks.map(({ icon: Icon, title, text }) => (
             <div key={title} className="flex items-center gap-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/5 text-aura-terracotta">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/5 text-[#ffd60a]">
                 <Icon className="h-5 w-5" />
               </span>
               <div>
@@ -54,7 +54,7 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="mx-auto grid max-w-[1320px] gap-10 px-4 py-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:px-6">
+      <div className="mx-auto grid max-w-[1320px] gap-10 px-4 py-12 lg:grid-cols-[1.4fr_1fr_1fr] lg:px-6">
         <div className="max-w-sm">
           <Logo {...logoFor(storefront.appearance, "footer")} />
           <p className="mt-4 text-sm leading-6">
@@ -84,7 +84,7 @@ export default function Footer() {
             .slice(0, 7)
             .map((c) => (
               <li key={c.id}>
-                <Link href={`/products?category=${encodeURIComponent(c.id)}`} className="hover:text-aura-terracotta">
+                <Link href={`/products?category=${encodeURIComponent(c.id)}`} className="hover:text-[#ffd60a]">
                   {c.label}
                 </Link>
               </li>
@@ -94,29 +94,26 @@ export default function Footer() {
         <FooterCol title="Customer support">
           {support.map((l) => (
             <li key={l.label}>
-              <Link href={l.href} className="hover:text-aura-terracotta">
+              <Link href={l.href} className="hover:text-[#ffd60a]">
                 {l.label}
               </Link>
             </li>
           ))}
-          <li className="flex items-center gap-2 pt-2 text-white">
-            <Phone className="h-4 w-4 text-aura-terracotta" /> {brand.supportPhone}
+          <li className="pt-2">
+            <a href={`tel:${brand.supportPhone.replace(/\s/g, "")}`} className="flex items-center gap-2 text-white hover:text-[#ffd60a]">
+              <Phone className="h-4 w-4 text-[#ffd60a]" /> {brand.supportPhone}
+            </a>
+          </li>
+          <li>
+            <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white hover:text-[#ffd60a]">
+              <WhatsAppIcon className="h-4 w-4 text-[#25d366]" /> WhatsApp {brand.whatsapp}
+            </a>
           </li>
           <li className="flex items-center gap-2 text-white">
-            <Mail className="h-4 w-4 text-aura-terracotta" /> {brand.supportEmail}
+            <Mail className="h-4 w-4 text-[#ffd60a]" /> {brand.supportEmail}
           </li>
-        </FooterCol>
-
-        <FooterCol title="Company">
-          {company.map((l) => (
-            <li key={l}>
-              <a href="#" className="hover:text-aura-terracotta">
-                {l}
-              </a>
-            </li>
-          ))}
-          <li className="flex items-center gap-2 pt-2 text-white">
-            <Headphones className="h-4 w-4 text-aura-terracotta" /> Mon–Sat, 9am–8pm
+          <li className="flex items-center gap-2 text-white">
+            <Headphones className="h-4 w-4 text-[#ffd60a]" /> Mon–Sat, 9am–8pm
           </li>
         </FooterCol>
       </div>

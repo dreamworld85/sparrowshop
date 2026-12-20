@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BadgePercent, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Minus, Plus, RotateCcw, Share2, ShieldCheck, ShoppingBag, Truck, Zap } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
+import PincodeBox from "@/components/shop/PincodeBox";
 import ProductCard, { DiscountBadge, Rating, WishlistButton } from "@/components/ProductCard";
 import { useStore } from "@/context/StoreContext";
 import {
@@ -13,6 +14,10 @@ import {
   categoryPath,
   parentCategory,
   rootCategoryId,
+  aboutItemPoints,
+  deliveryCharge,
+  regionForPincode,
+  regionName,
   deliveryWindow,
   discountPercent,
   findVariant,
@@ -32,7 +37,7 @@ const RECENT_KEY = "aura_recent_v1";
 
 export default function ProductDetail({ product: p, initialVariant }: { product: ShopProduct; initialVariant?: string }) {
   const router = useRouter();
-  const { storefront, addToCart, qtyInCart, notify, productById } = useStore();
+  const { storefront, addToCart, qtyInCart, notify, productById, pincode } = useStore();
   const s = storefront.settings;
   const variants = hasVariants(p);
 
@@ -46,8 +51,6 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
   const stock = stockOf(p, variant);
   const maxQty = Math.max(0, Math.min(stock, s.maxQtyPerItem) - qtyInCart(p.id, variant?.id));
   const [qty, setQty] = useState(1);
-  const [pin, setPin] = useState("");
-  const [pinMsg, setPinMsg] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
 
   useEffect(() => setQty((q) => Math.max(1, Math.min(q, maxQty || 1))), [maxQty]);
@@ -134,7 +137,10 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
   const recentlyViewed = recent.map(productById).filter((x): x is ShopProduct => !!x && x.id !== p.id).slice(0, 10);
   const soldOut = stock <= 0;
   const pct = discountPercent({ price, mrp });
-  const freeShip = price * qty >= s.freeShippingAbove;
+  const aboutPoints = aboutItemPoints(p.details);
+  const region = regionForPincode(pincode);
+  // delivery charge if this item (at the chosen quantity) were ordered on its own
+  const deliveryFee = deliveryCharge(s, [{ product: p, qty }], price * qty, region);
 
   return (
     <main className="mx-auto max-w-[1320px] px-0 pb-28 sm:px-4 lg:px-6 lg:pb-10">
@@ -236,6 +242,7 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
           <div className="mt-2">
             <Rating product={p} />
           </div>
+          {p.description && <p className="mt-3 text-[15px] leading-6 text-aura-ink/80">{p.description}</p>}
 
           <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="text-3xl font-extrabold text-aura-price">{formatPrice(price)}</span>
@@ -393,31 +400,30 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
             <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-aura-ink">
               <Truck className="h-4 w-4 text-aura-emerald" /> Delivery
             </h2>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setPinMsg(/^[1-9]\d{5}$/.test(pin) ? `Delivery to ${pin} by ${deliveryWindow(s)}` : "Enter a valid 6-digit pincode");
-              }}
-              className="flex gap-2"
-            >
-              <input
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                inputMode="numeric"
-                autoComplete="postal-code"
-                placeholder="Enter pincode"
-                aria-label="Pincode"
-                className="h-11 min-w-0 flex-1 rounded-lg border border-black/15 px-3 text-[15px] outline-none focus:border-aura-emerald"
-              />
-              <button className="h-11 rounded-lg px-4 text-sm font-bold text-aura-emerald hover:bg-aura-sage">Check</button>
-            </form>
-            <p className="mt-2 text-sm text-aura-ink/80">{pinMsg || `Usually delivered by ${deliveryWindow(s)}`}</p>
+            <PincodeBox />
+            <p className="mt-2 text-sm text-aura-ink/80">
+              {region ? `Delivery to ${pincode} by ${deliveryWindow(s)}` : `Usually delivered by ${deliveryWindow(s)}`}
+            </p>
             <ul className="mt-3 space-y-2 text-sm text-aura-ink/80">
               <li className="flex gap-2">
                 <Truck className="mt-0.5 h-4 w-4 shrink-0 text-aura-muted" />
-                {s.freeShippingAbove <= 0 || freeShip
-                  ? "Free delivery on this order"
-                  : `Free delivery on orders above ${formatPrice(s.freeShippingAbove)} (otherwise ${formatPrice(s.shippingFee)})`}
+                {p.freeShipping ? (
+                  <span>
+                    <b className="text-aura-emerald">Free delivery</b> on this product
+                  </span>
+                ) : region ? (
+                  <span>
+                    Delivery charge ({regionName(region)}):{" "}
+                    {deliveryFee ? <b className="text-aura-ink">{formatPrice(deliveryFee)}</b> : <b className="text-aura-emerald">FREE</b>}
+                    {deliveryFee > 0 && s.freeShippingAbove > 0 && !p.shippingCharge && <span className="text-aura-muted"> · free above {formatPrice(s.freeShippingAbove)}</span>}
+                  </span>
+                ) : (
+                  <span>
+                    Delivery: {formatPrice(s.shippingFeeKerala)} in Kerala, {formatPrice(s.shippingFee)} outside Kerala
+                    {p.shippingCharge ? ` + ${formatPrice(p.shippingCharge)} per item` : ""}
+                    {s.freeShippingAbove > 0 && !p.shippingCharge ? ` · free above ${formatPrice(s.freeShippingAbove)}` : ""}
+                  </span>
+                )}
               </li>
               {s.codEnabled && (
                 <li className="flex gap-2">
@@ -445,10 +451,14 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
               </ul>
             </div>
           )}
-          {(p.details || p.description) && (
+          {aboutPoints.length > 0 && (
             <div className="mt-7">
-              <h2 className="mb-2 text-base font-bold text-aura-ink">Description</h2>
-              <p className="whitespace-pre-line text-sm leading-7 text-aura-ink/85">{p.details || p.description}</p>
+              <h2 className="mb-2 text-base font-bold text-aura-ink">About this item</h2>
+              <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-aura-ink/85 marker:text-aura-muted">
+                {aboutPoints.map((pt, i) => (
+                  <li key={i}>{pt}</li>
+                ))}
+              </ul>
             </div>
           )}
           <dl className="mt-7 grid grid-cols-[8rem_1fr] gap-y-2 rounded-xl bg-white p-4 text-sm ring-1 ring-aura-line">

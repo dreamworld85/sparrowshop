@@ -21,12 +21,12 @@ export default async function Home() {
       <main className="mx-auto max-w-[1320px] space-y-10 px-4 pb-4 sm:space-y-12 lg:px-6">
         <CategoryStrip />
         <HeroBanners banners={sf.banners.hero} />
-        <ProductGrid id="best-sellers" title="Best Sellers" products={sf.bestSellers} href="/products?sort=popular" />
+        <ProductGrid id="best-sellers" title={sf.labels.bestSellers} products={sf.bestSellers} href="/products?sort=popular" />
         <PromoBanners variant="mini" banners={sf.banners.mini} />
-        <ProductGrid id="best-deals" title="Best Deals" products={sf.bestDeals} href="/products?sort=discount" />
+        <ProductGrid id="best-deals" title={sf.labels.bestDeals} products={sf.bestDeals} href="/products?sort=discount" />
         <PromoBanners variant="wide" banners={sf.banners.mid} />
-        <FeaturedSpotlight featured={sf.featured} />
-        <PromoBanners variant="exclusive" title="Exclusive" banners={sf.banners.exclusive} />
+        <FeaturedSpotlight featured={sf.featured} title={sf.labels.featured} />
+        <PromoBanners variant="exclusive" title={sf.labels.exclusive} banners={sf.banners.exclusive} />
       </main>
     </ShopLayout>
   );

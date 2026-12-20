@@ -4,11 +4,13 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { Plus, Star, Trash2, X } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import { clone, uniqueId, useAdmin } from "@/components/admin/AdminContext";
-import { Button, Field, IconButton, ImageDrop, Modal, Toggle, inputCls, CategoryOptions } from "@/components/admin/ui";
+import { Button, Field, IconButton, ImageDrop, Modal, Toggle, inputCls } from "@/components/admin/ui";
+import CategoryPicker from "@/components/admin/CategoryPicker";
 import {
   buildVariants,
   discountPercent,
   formatPrice,
+  nextSku,
   formatReviews,
   isColourOption,
   slugify,
@@ -47,7 +49,8 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
           highlights: [],
           options: [],
           variants: [],
-          sku: "",
+          // the next number in the shop's own SKU series: GSKL-1, GSKL-2, …
+          sku: nextSku(content.products),
           status: "live",
           createdAt: Date.now(),
         }
@@ -135,12 +138,15 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
     setTried(true);
     if (Object.keys(errors).length) return;
     const finalId = isNew ? uniqueId(slugify(p.title), content.products.map((x) => x.id)) : id;
-    const variants = p.variants.map((v) => ({ ...v, id: variantId(finalId, v.values) }));
+    // every product gets a SKU; empty variant SKUs become GSKL-12-1, GSKL-12-2, …
+    const sku = (p.sku ?? "").trim() || nextSku(content.products.filter((x) => x.id !== id));
+    const variants = p.variants.map((v, i) => ({ ...v, id: variantId(finalId, v.values), sku: (v.sku ?? "").trim() || `${sku}-${i + 1}` }));
     const lowest = variants.length ? variants.reduce((a, b) => (b.price < a.price ? b : a)) : null;
     const record: Product = {
       ...p,
       id: finalId,
       title: p.title.trim(),
+      sku,
       variants,
       // keep a "from" price on the product too, so lists and exports make sense
       price: lowest ? lowest.price : p.price,
@@ -262,25 +268,38 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
             />
           </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Category" error={tried ? errors.category : undefined}>
-              <select className={inputCls} value={p.category} onChange={(e) => set("category", e.target.value)}>
-                {!content.categories.some((c) => c.id === p.category) && <option value="">Choose…</option>}
-                <CategoryOptions categories={content.categories} />
-              </select>
-            </Field>
-            <Field label="Status" hint={p.status === "live" ? "Shown in the shop" : "Saved but hidden from shoppers"}>
-              <div className="flex h-11 items-center">
-                <Toggle label="Product status" checked={p.status === "live"} onChange={(v) => set("status", v ? "live" : "draft")} />
-              </div>
-            </Field>
+          <Field
+            label="SKU"
+            hint={
+              isNew
+                ? `Filled in automatically with the next number. You can change it.`
+                : "Your product code. Options without their own code get this one plus -1, -2…"
+            }
+          >
+            <div className="flex gap-2">
+              <input className={`${inputCls} font-mono`} value={p.sku ?? ""} onChange={(e) => set("sku", e.target.value)} maxLength={60} placeholder={nextSku(content.products)} />
+              {!p.sku?.trim() && (
+                <Button variant="outline" onClick={() => set("sku", nextSku(content.products.filter((x) => x.id !== id)))}>
+                  Use {nextSku(content.products.filter((x) => x.id !== id))}
+                </Button>
+              )}
+            </div>
+          </Field>
+
+          <CategoryPicker value={p.category} onChange={(id) => set("category", id)} error={tried ? errors.category : undefined} />
+          <div className="flex items-center gap-3">
+            <Toggle label="Product status" checked={p.status === "live"} onChange={(v) => set("status", v ? "live" : "draft")} />
+            <span className="text-sm text-aura-ink">
+              <b>{p.status === "live" ? "Live" : "Draft"}</b>
+              <span className="text-aura-muted"> · {p.status === "live" ? "shown in the shop" : "saved but hidden from shoppers"}</span>
+            </span>
           </div>
 
           {/* ---------------- options & variants ---------------- */}
           <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
             <legend className="px-1 text-sm font-semibold text-aura-ink">Price, stock and options</legend>
             {!usesVariants && (
-              <div className="grid gap-4 sm:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <Field label="Price (₹)" error={tried ? errors.price : undefined}>
                   <input className={inputCls} type="number" min={0} inputMode="decimal" value={p.price || ""} onChange={(e) => set("price", num(e.target.value))} />
                 </Field>
@@ -289,9 +308,6 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
                 </Field>
                 <Field label="Stock">
                   <input className={inputCls} type="number" min={0} value={stock[""] ?? 0} onChange={(e) => setStockLocal({ ...stock, "": num(e.target.value) })} />
-                </Field>
-                <Field label="SKU (optional)">
-                  <input className={inputCls} value={p.sku ?? ""} onChange={(e) => set("sku", e.target.value)} maxLength={60} />
                 </Field>
               </div>
             )}
@@ -404,6 +420,40 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
             )}
           </fieldset>
 
+          {/* ---------------- delivery ---------------- */}
+          <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
+            <legend className="px-1 text-sm font-semibold text-aura-ink">Delivery</legend>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-aura-emerald"
+                checked={!!p.freeShipping}
+                onChange={(e) => set("freeShipping", e.target.checked)}
+              />
+              <span>
+                <span className="block text-sm font-semibold text-aura-ink">Free delivery for this product</span>
+                <span className="block text-xs text-aura-muted">No delivery charge for it, in Kerala or outside. An order with only free-delivery items pays nothing for delivery.</span>
+              </span>
+            </label>
+            <div className={`mt-4 grid gap-4 sm:grid-cols-2 ${p.freeShipping ? "pointer-events-none opacity-50" : ""}`}>
+              <Field
+                label="Extra delivery charge (₹ per item)"
+                hint={`Added on top of the normal charge (Kerala ${formatPrice(content.settings.shippingFeeKerala)}, outside ${formatPrice(content.settings.shippingFee)}). Use for heavy or bulky items. 0 = none.`}
+              >
+                <input
+                  className={inputCls}
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  disabled={!!p.freeShipping}
+                  value={p.shippingCharge || ""}
+                  placeholder="0"
+                  onChange={(e) => set("shippingCharge", num(e.target.value))}
+                />
+              </Field>
+            </div>
+          </fieldset>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Rating (0–5)">
               <input className={inputCls} type="number" min={0} max={5} step={0.1} value={p.rating} onChange={(e) => set("rating", Math.min(5, Math.max(0, num(e.target.value))))} />
@@ -413,7 +463,7 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
             </Field>
           </div>
 
-          <Field label="Short description" hint="One or two sentences. Shown on the Featured spotlight card and in search previews.">
+          <Field label="Short description" hint="One or two sentences. Shown under the product title, above the price, and on the Featured card.">
             <textarea className={`${inputCls} h-20 resize-y py-2.5`} value={p.description ?? ""} onChange={(e) => set("description", e.target.value)} maxLength={600} />
           </Field>
 
@@ -448,8 +498,14 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
             )}
           </div>
 
-          <Field label="Full description" hint="Shown on the product page. Line breaks are kept.">
-            <textarea className={`${inputCls} h-32 resize-y py-2.5`} value={p.details ?? ""} onChange={(e) => set("details", e.target.value)} maxLength={5000} />
+          <Field label="About this item" hint="One point per line. Each line shows as a bullet point on the product page.">
+            <textarea
+              className={`${inputCls} h-40 resize-y py-2.5`}
+              value={p.details ?? ""}
+              onChange={(e) => set("details", e.target.value)}
+              maxLength={5000}
+              placeholder={"Made from 100% cotton\nMachine washable\nSize: 60 × 90 cm"}
+            />
           </Field>
 
           <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
@@ -489,11 +545,11 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
             <div className="flex flex-wrap gap-x-6 gap-y-2">
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" className="h-4 w-4 accent-aura-emerald" checked={inBest} onChange={(e) => setInBest(e.target.checked)} />
-                Best Sellers
+                {content.labels.bestSellers}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" className="h-4 w-4 accent-aura-emerald" checked={inDeals} onChange={(e) => setInDeals(e.target.checked)} />
-                Best Deals
+                {content.labels.bestDeals}
               </label>
             </div>
             <p className="mb-2 mt-4 text-sm font-medium text-aura-ink">Featured Products</p>

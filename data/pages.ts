@@ -29,7 +29,8 @@ export const PLACEHOLDERS: { key: string; meaning: string }[] = [
   { key: "{returnDays}", meaning: "Return window (Settings)" },
   { key: "{deliveryDays}", meaning: "Delivery time, e.g. 3–6" },
   { key: "{freeShippingAbove}", meaning: "Free delivery above (₹)" },
-  { key: "{shippingFee}", meaning: "Delivery charge (₹)" },
+  { key: "{shippingFee}", meaning: "Delivery charge outside Kerala (₹)" },
+  { key: "{shippingFeeKerala}", meaning: "Delivery charge in Kerala (₹)" },
 ];
 
 const PRIVACY = `{store} ("we", "us") runs this online store. This policy explains what personal information we collect when you shop with us, how we use it and the choices you have. We follow India's Information Technology Act, 2000 and the Digital Personal Data Protection Act, 2023.
@@ -96,7 +97,7 @@ Most orders arrive in **{deliveryDays} working days**. Remote areas may take a l
 
 ## Delivery charges
 - **Free delivery** on orders above ₹{freeShippingAbove}.
-- ₹{shippingFee} on smaller orders.
+- On smaller orders: ₹{shippingFeeKerala} in Kerala and ₹{shippingFee} outside Kerala.
 - Cash on Delivery is available on eligible orders.
 
 ## Tracking

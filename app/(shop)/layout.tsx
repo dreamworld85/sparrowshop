@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Viewport } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import WhatsAppButton from "@/components/WhatsAppButton";
 import ThemeStyle from "@/components/ThemeStyle";
 import { StoreProvider } from "@/context/StoreContext";
 import { readContent } from "@/lib/content";
@@ -24,6 +25,7 @@ export default async function ShopLayout({ children }: { children: ReactNode }) 
       <Navbar />
       {children}
       <Footer />
+      <WhatsAppButton />
     </StoreProvider>
   );
 }

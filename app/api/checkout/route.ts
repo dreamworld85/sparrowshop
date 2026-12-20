@@ -48,7 +48,8 @@ export async function POST(req: Request) {
   if (contact.email && !EMAIL_RE.test(contact.email)) return bad("Enter a valid email address.");
 
   // prices come from the server, never from the browser
-  const { quote, content } = await quoteFor(body.lines ?? [], body.coupon, payment);
+  // delivery charge depends on the address pincode (Kerala / outside Kerala)
+  const { quote, content } = await quoteFor(body.lines ?? [], body.coupon, payment, address.pincode);
   if (!quote.ok || !quote.lines.length) return bad("Some items in your bag changed. Please review your bag.", 409, { quote });
   if (body.coupon && quote.couponError) return bad(quote.couponError, 400, { quote });
 

@@ -93,13 +93,13 @@ function Spotlight({ product }: { product: ShopProduct }) {
   );
 }
 
-export default function FeaturedSpotlight({ featured }: { featured: Storefront["featured"] }) {
+export default function FeaturedSpotlight({ featured, title = "Featured Products" }: { featured: Storefront["featured"]; title?: string }) {
   const { left, spotlight, right } = featured;
   if (!left.length && !spotlight && !right.length) return null;
   const sides = [left, right];
   return (
     <section id="featured">
-      <SectionHeader title="Featured Products" />
+      <SectionHeader title={title} />
       <div className={`grid gap-4 lg:gap-5 ${spotlight ? "lg:grid-cols-[1fr_1.1fr_1fr]" : "md:grid-cols-2"}`}>
         <div className="flex flex-col gap-4">
           {sides[0].map((p) => (

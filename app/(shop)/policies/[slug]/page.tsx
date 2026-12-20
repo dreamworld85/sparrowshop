@@ -46,6 +46,7 @@ export default async function PolicyPage({ params }: Params) {
     deliveryDays: `${settings.deliveryDaysMin}–${settings.deliveryDaysMax}`,
     freeShippingAbove: settings.freeShippingAbove,
     shippingFee: settings.shippingFee,
+    shippingFeeKerala: settings.shippingFeeKerala,
   };
   const blocks = parseBlocks(fillPlaceholders(page.body, values));
 

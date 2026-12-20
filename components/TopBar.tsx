@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, MapPin, Truck } from "lucide-react";
 import Link from "next/link";
-import { deliveryLocations, formatPrice } from "@/data/products";
+import { deliveryLocations, formatPrice, regionFee, regionForPincode, regionName } from "@/data/products";
 import { useStore } from "@/context/StoreContext";
 
 export default function TopBar() {
-  const { notify, storefront, customer } = useStore();
+  const { notify, storefront, customer, pincode, setPincode } = useStore();
   const freeAbove = storefront.settings.freeShippingAbove;
-  const [location, setLocation] = useState(deliveryLocations[0]);
+  const cityOf = (pin: string) => deliveryLocations.find((l) => l.pincode === pin)?.city;
   const [open, setOpen] = useState(false);
   const [pin, setPin] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -24,14 +24,22 @@ export default function TopBar() {
 
   const applyPin = (e: FormEvent) => {
     e.preventDefault();
-    if (!/^\d{6}$/.test(pin)) {
+    if (!regionForPincode(pin)) {
       notify("Enter a valid 6-digit pincode");
       return;
     }
-    setLocation({ city: "Pincode", pincode: pin });
-    setOpen(false);
+    choose(pin);
     setPin("");
-    notify("Delivery location updated", `Delivering to ${pin}`);
+  };
+  const choose = (p: string) => {
+    setPincode(p);
+    setOpen(false);
+    const region = regionForPincode(p);
+    const fee = regionFee(storefront.settings, region);
+    notify(
+      "Delivery location updated",
+      `${p} (${regionName(region)}): delivery ${fee ? formatPrice(fee) : "FREE"}${fee && freeAbove > 0 ? `, free above ${formatPrice(freeAbove)}` : ""}`
+    );
   };
 
   return (
@@ -46,7 +54,7 @@ export default function TopBar() {
             <MapPin className="h-3.5 w-3.5 text-aura-terracotta" />
             <span className="hidden sm:inline">Deliver to:</span>
             <span className="font-semibold text-white">
-              {location.city === "Pincode" ? location.pincode : `${location.city} ${location.pincode}`}
+              {pincode ? `${cityOf(pincode) ? `${cityOf(pincode)} ` : ""}${pincode}` : "Enter pincode"}
             </span>
             <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} />
           </button>
@@ -70,12 +78,9 @@ export default function TopBar() {
                 {deliveryLocations.map((l) => (
                   <li key={l.pincode}>
                     <button
-                      onClick={() => {
-                        setLocation(l);
-                        setOpen(false);
-                      }}
+                      onClick={() => choose(l.pincode)}
                       className={`flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-aura-canvas ${
-                        l.pincode === location.pincode ? "font-semibold text-aura-emerald" : ""
+                        l.pincode === pincode ? "font-semibold text-aura-emerald" : ""
                       }`}
                     >
                       {l.city}

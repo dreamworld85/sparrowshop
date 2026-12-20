@@ -11,7 +11,7 @@ export async function loadShop() {
 /** Orders that count towards a coupon's usage limit */
 const countsAsUse = (o: Order) => o.status !== "cancelled" && o.status !== "pending_payment";
 
-export async function quoteFor(lines: CartLine[], couponCode?: string, payment?: PaymentMethod) {
+export async function quoteFor(lines: CartLine[], couponCode?: string, payment?: PaymentMethod, pincode?: string) {
   const { content, storefront } = await loadShop();
   const code = (couponCode ?? "").trim().toUpperCase();
   const coupon = code ? content.coupons.find((c) => c.code === code) ?? null : null;
@@ -21,6 +21,7 @@ export async function quoteFor(lines: CartLine[], couponCode?: string, payment?:
     couponCode: code || undefined,
     couponUses,
     payment,
+    pincode: typeof pincode === "string" ? pincode : undefined,
   });
   return { quote, content, storefront };
 }

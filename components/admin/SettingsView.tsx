@@ -22,10 +22,13 @@ export default function SettingsView() {
       <section className="rounded-lg border border-black/5 bg-white p-5">
         <h2 className="mb-4 font-bold text-aura-ink">Delivery</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Delivery fee (₹)" hint="Charged when the order is below the free-delivery amount">
+          <Field label="Delivery charge in Kerala (₹)" hint="Pincodes 670xxx–695xxx. Charged when the order is below the free-delivery amount.">
+            <input className={inputCls} type="number" min={0} value={s.shippingFeeKerala} onChange={(e) => set({ shippingFeeKerala: n(e.target.value) })} />
+          </Field>
+          <Field label="Delivery charge outside Kerala (₹)" hint="Rest of India. Also shown before the shopper enters a pincode.">
             <input className={inputCls} type="number" min={0} value={s.shippingFee} onChange={(e) => set({ shippingFee: n(e.target.value) })} />
           </Field>
-          <Field label="Free delivery above (₹)" hint="0 = always free">
+          <Field label="Free delivery above (₹)" hint="Applies in Kerala and outside. 0 = always free">
             <input className={inputCls} type="number" min={0} value={s.freeShippingAbove} onChange={(e) => set({ freeShippingAbove: n(e.target.value) })} />
           </Field>
           <Field label="Max quantity per item" hint="Per product option, per order">

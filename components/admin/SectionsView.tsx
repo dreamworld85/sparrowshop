@@ -4,9 +4,19 @@ import { ArrowDown, ArrowUp, X } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import { useAdmin } from "@/components/admin/AdminContext";
 import { IconButton, inputCls } from "@/components/admin/ui";
-import { SECTION_LIMITS, formatPrice, hiddenCategoryIds, type Sections } from "@/data/products";
+import { DEFAULT_LABELS, SECTION_LIMITS, formatPrice, hiddenCategoryIds, type SectionLabels, type Sections } from "@/data/products";
 
 type ListKey = Exclude<keyof Sections, "featuredSpotlight">;
+
+const LABEL_FIELDS: [keyof SectionLabels, string, string][] = [
+  ["bestSellers", "Best Sellers section", "Homepage, first product grid"],
+  ["bestDeals", "Best Deals section", "Homepage, second product grid"],
+  ["featured", "Featured section", "Spotlight area"],
+  ["exclusive", "Exclusive banners", "Bottom banner row"],
+  ["navDeals", "Deals link", "Under the search bar"],
+  ["navBestSellers", "Best sellers link", "Under the search bar"],
+  ["navNew", "New arrivals link", "Under the search bar"],
+];
 
 const LISTS: { key: ListKey; title: string; target: number; hint: string }[] = [
   { key: "bestSellers", title: "Best Sellers", target: SECTION_LIMITS.bestSellers, hint: "5 per row on desktop, 2 rows. This grid also filters when shoppers pick a category." },
@@ -42,8 +52,29 @@ export default function SectionsView() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-aura-ink">Homepage sections</h1>
-        <p className="text-sm text-aura-muted">Choose which products appear in each section and in what order.</p>
+        <p className="text-sm text-aura-muted">Section names, and which products appear in each section and in what order.</p>
       </div>
+
+      <section className="rounded-lg border border-black/5 bg-white p-5">
+        <h2 className="font-bold text-aura-ink">Section names</h2>
+        <p className="mb-4 text-sm text-aura-muted">Rename the homepage sections and the deals links under the search bar, e.g. “Super Deals” instead of “Best Deals”.</p>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {LABEL_FIELDS.map(([key, label, hint]) => (
+            <label key={key} className="block">
+              <span className="mb-1 block text-sm font-semibold text-aura-ink">{label}</span>
+              <input
+                className={inputCls}
+                value={content.labels[key]}
+                maxLength={40}
+                placeholder={DEFAULT_LABELS[key]}
+                onChange={(e) => update((d) => void (d.labels[key] = e.target.value))}
+                onBlur={(e) => !e.target.value.trim() && update((d) => void (d.labels[key] = DEFAULT_LABELS[key]))}
+              />
+              <span className="mt-1 block text-xs text-aura-muted">{hint}</span>
+            </label>
+          ))}
+        </div>
+      </section>
 
       <section className="rounded-lg border-2 border-aura-emerald/40 bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -77,13 +108,14 @@ export default function SectionsView() {
       <div className="grid gap-6 xl:grid-cols-2">
         {LISTS.map((l) => {
           const ids = sections[l.key];
+          const title = l.key === "bestSellers" ? content.labels.bestSellers : l.key === "bestDeals" ? content.labels.bestDeals : l.title;
           const shown = Math.min(l.target, ids.filter((id) => !why(id)).length);
           const available = products.filter((p) => !ids.includes(p.id));
           return (
             <section key={l.key} className="rounded-lg border border-black/5 bg-white">
               <div className="flex items-start justify-between gap-3 border-b border-aura-line px-5 py-4">
                 <div>
-                  <h2 className="font-bold text-aura-ink">{l.title}</h2>
+                  <h2 className="font-bold text-aura-ink">{title}</h2>
                   <p className="text-xs text-aura-muted">{l.hint}</p>
                 </div>
                 <span
@@ -132,7 +164,7 @@ export default function SectionsView() {
               </ol>
               <div className="border-t border-aura-line px-5 py-3">
                 <label>
-                  <span className="sr-only">Add a product to {l.title}</span>
+                  <span className="sr-only">Add a product to {title}</span>
                   <select
                     className={inputCls}
                     value=""

@@ -26,12 +26,14 @@ export const saveCoupon = (code: string) => {
  * Bag totals. Shows an instant estimate from the data already in the page,
  * then replaces it with the server's answer (which also checks coupons and live stock).
  */
-export function useQuote(coupon: string, payment?: PaymentMethod) {
-  const { cart, cartReady, storefront } = useStore();
-  const local = useMemo(() => computeQuote(storefront.products, storefront.settings, cart, { payment }), [cart, storefront, payment]);
+export function useQuote(coupon: string, payment?: PaymentMethod, pincodeOverride?: string) {
+  const { cart, cartReady, storefront, pincode: savedPin } = useStore();
+  // the checkout address pincode wins over the one picked in the top bar
+  const pincode = pincodeOverride && /^[1-9]\d{5}$/.test(pincodeOverride) ? pincodeOverride : savedPin;
+  const local = useMemo(() => computeQuote(storefront.products, storefront.settings, cart, { payment, pincode }), [cart, storefront, payment, pincode]);
   const [server, setServer] = useState<{ q: Quote; sig: string } | null>(null);
   const [loading, setLoading] = useState(false);
-  const sig = JSON.stringify([cart, coupon, payment]);
+  const sig = JSON.stringify([cart, coupon, payment, pincode]);
 
   useEffect(() => {
     if (!cartReady) return;
@@ -46,7 +48,7 @@ export function useQuote(coupon: string, payment?: PaymentMethod) {
         const r = await fetch("/api/quote", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lines: cart, coupon, payment }),
+          body: JSON.stringify({ lines: cart, coupon, payment, pincode }),
           signal: ctrl.signal,
         });
         if (r.ok) setServer({ q: (await r.json()) as Quote, sig });
@@ -60,8 +62,8 @@ export function useQuote(coupon: string, payment?: PaymentMethod) {
       ctrl.abort();
       window.clearTimeout(t);
     };
-  }, [sig, cartReady, cart, coupon, payment]);
+  }, [sig, cartReady, cart, coupon, payment, pincode]);
 
   const quote = server && server.sig === sig ? server.q : server?.q && coupon ? { ...local, coupon: server.q.coupon, couponError: server.q.couponError } : local;
-  return { quote, loading, confirmed: !!server && server.sig === sig };
+  return { quote, loading, confirmed: !!server && server.sig === sig, pincode };
 }

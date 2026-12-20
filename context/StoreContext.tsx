@@ -32,6 +32,9 @@ interface StoreValue {
   wishlist: Set<string>;
   isWishlisted: (id: string) => boolean;
   toggleWishlist: (p: ShopProduct) => void;
+  /* delivery pincode chosen by the shopper (top bar, product page or checkout) */
+  pincode: string;
+  setPincode: (pin: string) => void;
   /* account */
   customer: PublicCustomer | null;
   customerReady: boolean;
@@ -49,6 +52,7 @@ export function useStore() {
 
 const CART_KEY = "aura_cart_v1";
 const WISH_KEY = "aura_wishlist_v1";
+const PIN_KEY = "aura_pincode_v1";
 const load = <T,>(k: string, fallback: T): T => {
   try {
     const v = localStorage.getItem(k);
@@ -70,6 +74,7 @@ export function StoreProvider({ storefront, children }: { storefront: Storefront
   const [cartReady, setCartReady] = useState(false);
   const [cartBump, setCartBump] = useState(0);
   const [wishlist, setWishlist] = useState<Set<string>>(() => new Set());
+  const [pincode, setPincodeState] = useState("");
   const [customer, setCustomer] = useState<PublicCustomer | null>(null);
   const [customerReady, setCustomerReady] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -82,6 +87,8 @@ export function StoreProvider({ storefront, children }: { storefront: Storefront
   useEffect(() => {
     setCart(load<CartLine[]>(CART_KEY, []).filter((l) => l && typeof l.productId === "string" && l.qty > 0));
     setWishlist(new Set(load<string[]>(WISH_KEY, [])));
+    const pin = load<string>(PIN_KEY, "");
+    if (typeof pin === "string" && /^[1-9]\d{5}$/.test(pin)) setPincodeState(pin);
     setCartReady(true);
     const sync = (e: StorageEvent) => {
       if (e.key === CART_KEY) setCart(load<CartLine[]>(CART_KEY, []));
@@ -96,6 +103,12 @@ export function StoreProvider({ storefront, children }: { storefront: Storefront
   useEffect(() => {
     if (cartReady) save(WISH_KEY, [...wishlist]);
   }, [wishlist, cartReady]);
+  const setPincode = useCallback((pin: string) => {
+    const p = pin.replace(/\D/g, "").slice(0, 6);
+    if (!/^[1-9]\d{5}$/.test(p)) return;
+    setPincodeState(p);
+    save(PIN_KEY, p);
+  }, []);
 
   const refreshCustomer = useCallback(async () => {
     try {
@@ -190,12 +203,14 @@ export function StoreProvider({ storefront, children }: { storefront: Storefront
       wishlist,
       isWishlisted: (id) => wishlist.has(id),
       toggleWishlist,
+      pincode,
+      setPincode,
       customer,
       customerReady,
       refreshCustomer,
       notify,
     }),
-    [storefront, productById, cart, cartReady, cartBump, qtyInCart, addToCart, setQty, removeLine, clearCart, wishlist, toggleWishlist, customer, customerReady, refreshCustomer, notify]
+    [storefront, productById, cart, cartReady, cartBump, qtyInCart, addToCart, setQty, removeLine, clearCart, wishlist, toggleWishlist, pincode, setPincode, customer, customerReady, refreshCustomer, notify]
   );
 
   return (

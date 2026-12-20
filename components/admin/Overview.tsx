@@ -43,8 +43,8 @@ export default function Overview() {
         issues.push({ text: `${g.label} banner ${i + 1} has no image`, action: "Open banners", onClick: () => go("banners", g.id) });
     });
   const sectionRows: { key: keyof typeof TARGETS | "featuredSpotlight"; label: string; ids: string[]; target: number }[] = [
-    { key: "bestSellers", label: "Best Sellers", ids: sections.bestSellers, target: TARGETS.bestSellers },
-    { key: "bestDeals", label: "Best Deals", ids: sections.bestDeals, target: TARGETS.bestDeals },
+    { key: "bestSellers", label: content.labels.bestSellers, ids: sections.bestSellers, target: TARGETS.bestSellers },
+    { key: "bestDeals", label: content.labels.bestDeals, ids: sections.bestDeals, target: TARGETS.bestDeals },
     { key: "featuredLeft", label: "Featured · left", ids: sections.featuredLeft, target: TARGETS.featuredLeft },
     { key: "featuredSpotlight", label: "Featured · spotlight", ids: sections.featuredSpotlight ? [sections.featuredSpotlight] : [], target: 1 },
     { key: "featuredRight", label: "Featured · right", ids: sections.featuredRight, target: TARGETS.featuredRight },
@@ -162,7 +162,7 @@ export default function Overview() {
               { label: "Hero banners", detail: `${banners.hero.filter((b) => b.active !== false).length} active`, view: "banners" as View },
               ...sectionRows.slice(0, 1).map((s) => ({ label: s.label, detail: `${showing(s.ids)} products`, view: "sections" as View })),
               { label: "Mini banners", detail: `${banners.mini.filter((b) => b.active !== false).length} active`, view: "banners" as View },
-              { label: "Best Deals", detail: `${showing(sections.bestDeals)} products`, view: "sections" as View },
+              { label: content.labels.bestDeals, detail: `${showing(sections.bestDeals)} products`, view: "sections" as View },
               { label: "Mid-page banners", detail: `${banners.mid.filter((b) => b.active !== false).length} active`, view: "banners" as View },
               {
                 label: "Featured Products",

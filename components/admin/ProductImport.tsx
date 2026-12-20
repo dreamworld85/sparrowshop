@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, CircleCheck, Download, FileUp, LoaderCircle, Plu
 import { uniqueId, useAdmin } from "@/components/admin/AdminContext";
 import { Button, CategoryOptions, Modal, inputCls } from "@/components/admin/ui";
 import PriceEdit from "@/components/admin/PriceEdit";
-import { TINTS, categoryLabel, categoryPath, formatPrice, normalizeContent, slugify, type Category, type Inventory, type Product } from "@/data/products";
+import { SKU_PREFIX, TINTS, categoryLabel, lastSkuNumber, categoryPath, formatPrice, normalizeContent, slugify, type Category, type Inventory, type Product } from "@/data/products";
 import {
   SINGLE_FIELDS,
   TEMPLATE_CSV,
@@ -194,8 +194,11 @@ export default function ProductImport({ onClose }: { onClose: () => void }) {
         if (at >= 0) d.categories.splice(at + 1, 0, c);
         else d.categories.push(c);
       }
+      let skuNo = lastSkuNumber(d.products);
       for (const p of products) {
         const i = d.products.findIndex((x) => x.id === p.id);
+        // new products without a SKU in the file get the next GSKL number
+        if (i < 0 && !p.sku) p.sku = `${SKU_PREFIX}${++skuNo}`;
         if (i >= 0) d.products[i] = p;
         else d.products.push(p);
       }

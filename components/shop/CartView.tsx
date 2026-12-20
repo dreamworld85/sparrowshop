@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { BadgePercent, Heart, LoaderCircle, Minus, Plus, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, X } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import { useStore } from "@/context/StoreContext";
-import { discountPercent, formatPrice, productUrl } from "@/data/products";
+import { discountPercent, formatPrice, productUrl, regionName } from "@/data/products";
+import PincodeBox from "@/components/shop/PincodeBox";
 import type { Quote } from "@/data/orders";
 import { loadCoupon, saveCoupon, useQuote } from "@/components/shop/useQuote";
 
@@ -72,6 +73,14 @@ export default function CartView() {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-3">
+          <div className="rounded-lg border border-aura-line bg-white p-4">
+            <PincodeBox />
+            {quote.subtotal > 0 && quote.shippingRegion && (
+              <p className="mt-1 text-xs text-aura-muted">
+                Delivery {regionName(quote.shippingRegion)}: {quote.shipping ? formatPrice(quote.shipping) : "FREE"} on this bag
+              </p>
+            )}
+          </div>
           {s.freeShippingAbove > 0 && quote.subtotal > 0 && (
             <div className="rounded-lg border border-aura-line bg-white p-4">
               <p className="flex items-center gap-2 text-sm font-medium text-aura-ink">
@@ -269,7 +278,12 @@ export function PriceDetails({ quote, loading, title = "Price details" }: { quot
         <Row label={`Price (${quote.itemCount} item${quote.itemCount === 1 ? "" : "s"})`} value={formatPrice(quote.mrpTotal)} />
         {quote.productDiscount > 0 && <Row label="Discount" value={`− ${formatPrice(quote.productDiscount)}`} green />}
         {quote.coupon && <Row label={`Coupon (${quote.coupon.code})`} value={`− ${formatPrice(quote.coupon.discount)}`} green />}
-        <Row label="Delivery" value={quote.shipping ? formatPrice(quote.shipping) : "FREE"} green={!quote.shipping} />
+        <Row
+          label={quote.shippingRegion ? `Delivery (${regionName(quote.shippingRegion)})` : "Delivery"}
+          value={quote.shipping ? formatPrice(quote.shipping) : "FREE"}
+          green={!quote.shipping}
+        />
+        {!quote.shippingRegion && quote.shipping > 0 && <p className="-mt-1 text-xs text-aura-muted">Estimate. Enter your pincode for the exact delivery charge.</p>}
         {quote.codFee > 0 && <Row label="Cash on Delivery fee" value={formatPrice(quote.codFee)} />}
         <div className="flex items-center justify-between border-t border-dashed border-aura-line pt-3 text-base font-extrabold text-aura-ink">
           <dt>Total amount</dt>

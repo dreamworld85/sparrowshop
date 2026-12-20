@@ -76,6 +76,10 @@ export interface Product {
   createdAt?: number;
   /** The same product on other marketplaces ("Buy on Amazon" etc.). Empty = not shown. */
   links?: MarketLinks;
+  /** This product never adds a delivery charge */
+  freeShipping?: boolean;
+  /** Extra delivery charge for each unit of this product, on top of the normal charge (₹, 0 = none) */
+  shippingCharge?: number;
 }
 
 export type Marketplace = "amazon" | "flipkart" | "meesho";
@@ -139,7 +143,10 @@ export interface Coupon {
 }
 
 export interface Settings {
+  /** Delivery charge outside Kerala (and when the pincode isn't known yet) */
   shippingFee: number;
+  /** Delivery charge for Kerala pincodes (670xxx–695xxx) */
+  shippingFeeKerala: number;
   freeShippingAbove: number;
   codEnabled: boolean;
   codFee: number;
@@ -170,6 +177,37 @@ export interface StoreContent {
   appearance: Appearance;
   /** Privacy, returns, shipping and terms pages */
   pages: Pages;
+  /** Names of the homepage sections and the deals links (Admin → Homepage sections) */
+  labels: SectionLabels;
+}
+
+export interface SectionLabels {
+  bestSellers: string;
+  bestDeals: string;
+  featured: string;
+  exclusive: string;
+  /** Links under the search bar */
+  navDeals: string;
+  navBestSellers: string;
+  navNew: string;
+}
+export const DEFAULT_LABELS: SectionLabels = {
+  bestSellers: "Best Sellers",
+  bestDeals: "Best Deals",
+  featured: "Featured Products",
+  exclusive: "Exclusive",
+  navDeals: "Today's Deals",
+  navBestSellers: "Best Sellers",
+  navNew: "New Arrivals",
+};
+export function normalizeLabels(raw: unknown): SectionLabels {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const out = { ...DEFAULT_LABELS };
+  for (const k of Object.keys(DEFAULT_LABELS) as (keyof SectionLabels)[]) {
+    const v = typeof r[k] === "string" ? (r[k] as string).replace(/\s+/g, " ").trim().slice(0, 40) : "";
+    if (v) out[k] = v;
+  }
+  return out;
 }
 
 /** Stock per product (no variants) or per variant id */
@@ -188,6 +226,7 @@ export interface Storefront {
   banners: Record<BannerGroup, Banner[]>;
   settings: Settings;
   appearance: Appearance;
+  labels: SectionLabels;
   offers: Pick<Coupon, "code" | "description">[];
 }
 
@@ -199,7 +238,8 @@ export const brand = {
   name: "AURA",
   tagline: "Everyday Living, Elevated",
   supportEmail: "care@aura.in",
-  supportPhone: "+91 80000 12345",
+  supportPhone: "+91 94951 26132",
+  whatsapp: "+91 94951 26132",
 };
 
 export const deliveryLocations = [
@@ -212,6 +252,7 @@ export const deliveryLocations = [
 
 export const DEFAULT_SETTINGS: Settings = {
   shippingFee: 49,
+  shippingFeeKerala: 40,
   freeShippingAbove: 499,
   codEnabled: true,
   codFee: 0,
@@ -372,6 +413,76 @@ export function searchProducts<T extends Product>(products: T[], categories: Cat
     .map((r) => r.p);
 }
 
+/**
+ * "About this item" bullets from the product's long text: one point per line
+ * (leading -, •, * or numbers are removed). A single long paragraph is split into sentences.
+ */
+export function aboutItemPoints(text?: string): string[] {
+  const t = (text ?? "").trim();
+  if (!t) return [];
+  let lines = t
+    .split(/\r?\n+/)
+    .map((l) => l.replace(/^\s*(?:[-•*·▪►✓✔]+|\d+[.)])\s*/, "").trim())
+    .filter(Boolean);
+  if (lines.length === 1 && lines[0].length > 160) lines = lines[0].split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map((x) => x.trim()).filter(Boolean);
+  return lines.slice(0, 30);
+}
+
+/* ---------------- automatic SKU numbers ---------------- */
+
+export const SKU_PREFIX = "GSKL-";
+const SKU_NUM = /^GSKL-(\d+)$/i;
+
+/** Highest GSKL number already used by any product or variant */
+export function lastSkuNumber(products: Pick<Product, "sku" | "variants">[]) {
+  let max = 0;
+  for (const p of products)
+    for (const s of [p.sku, ...p.variants.map((v) => v.sku)]) {
+      const m = (s ?? "").trim().match(SKU_NUM);
+      if (m) max = Math.max(max, Number(m[1]));
+    }
+  return max;
+}
+/** The next free SKU: GSKL-1, GSKL-2, … */
+export const nextSku = (products: Pick<Product, "sku" | "variants">[]) => `${SKU_PREFIX}${lastSkuNumber(products) + 1}`;
+
+/* ---------------- delivery charges by pincode ---------------- */
+
+export type ShipRegion = "kerala" | "other";
+export const PINCODE_RE = /^[1-9]\d{5}$/;
+
+/** Kerala pincodes run from 670001 to 695615 */
+export function regionForPincode(pin?: string | null): ShipRegion | null {
+  const p = (pin ?? "").replace(/\D/g, "");
+  if (!PINCODE_RE.test(p)) return null;
+  const n = Number(p);
+  return n >= 670000 && n <= 695999 ? "kerala" : "other";
+}
+export const regionName = (r: ShipRegion | null) => (r === "kerala" ? "Kerala" : r === "other" ? "outside Kerala" : "");
+
+/** The normal delivery charge for a region (outside-Kerala charge while the pincode is unknown) */
+export const regionFee = (s: Settings, r: ShipRegion | null) => (r === "kerala" ? s.shippingFeeKerala : s.shippingFee);
+
+/**
+ * Delivery charge for a set of items:
+ * - items marked "free delivery" never add anything;
+ * - the normal charge (Kerala / outside Kerala) applies once, unless the order reaches the free-delivery amount;
+ * - each product's own extra charge is added per unit.
+ */
+export function deliveryCharge(
+  s: Settings,
+  items: { product?: Pick<Product, "freeShipping" | "shippingCharge">; qty: number }[],
+  amount: number,
+  region: ShipRegion | null
+) {
+  const paying = items.filter((i) => i.qty > 0 && !i.product?.freeShipping);
+  if (!paying.length || amount <= 0) return 0;
+  // "free delivery above" set to 0 means delivery is always free
+  const base = s.freeShippingAbove <= 0 || amount >= s.freeShippingAbove ? 0 : regionFee(s, region);
+  const extra = paying.reduce((t, i) => t + (i.product?.shippingCharge ?? 0) * i.qty, 0);
+  return base + extra;
+}
+
 export function deliveryWindow(s: Settings, from = new Date()) {
   const fmt = (d: number) => {
     const x = new Date(from);
@@ -414,6 +525,7 @@ export function toStorefront(c: StoreContent, inventory: Inventory): Storefront 
     banners,
     settings: c.settings,
     appearance: c.appearance,
+    labels: c.labels,
     offers: c.coupons
       .filter((x) => x.active && x.public && (!x.expiresOn || x.expiresOn >= today))
       .map(({ code, description }) => ({ code, description })),
@@ -476,6 +588,8 @@ function normalizeProduct(p: any): Product {
     links: Object.fromEntries(
       MARKETPLACES.map((m) => [m.id, cleanMarketLink(m.id, p?.links?.[m.id])]).filter(([, v]) => v)
     ) as MarketLinks,
+    freeShipping: p?.freeShipping === true,
+    shippingCharge: Math.round(num(p?.shippingCharge, 0, 100000)),
   };
 }
 
@@ -542,6 +656,8 @@ export function normalizeContent(raw: unknown): StoreContent {
   const st = { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) } as Record<string, unknown>;
   const settings: Settings = {
     shippingFee: num(st.shippingFee, 0, 10000),
+    // stores saved before the Kerala charge existed start with the same charge everywhere
+    shippingFeeKerala: (r.settings as Record<string, unknown> | undefined)?.shippingFeeKerala === undefined ? num(st.shippingFee, 0, 10000) : num(st.shippingFeeKerala, 0, 10000),
     freeShippingAbove: num(st.freeShippingAbove, 0, 1_000_000),
     codEnabled: st.codEnabled !== false,
     codFee: num(st.codFee, 0, 10000),
@@ -565,6 +681,7 @@ export function normalizeContent(raw: unknown): StoreContent {
     settings,
     appearance: normalizeAppearance(r.appearance),
     pages: normalizePages(r.pages),
+    labels: normalizeLabels(r.labels),
   };
 }
 

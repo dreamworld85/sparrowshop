@@ -9,12 +9,13 @@ import SmartImage from "@/components/SmartImage";
 import Logo, { logoFor } from "@/components/Logo";
 import Avatar from "@/components/shop/Avatar";
 import { useStore } from "@/context/StoreContext";
-import { SUBNAV_CATEGORY_COUNT, categoryLabel, categoryPath, categoryTree, formatPrice, offerFor, productUrl, searchProducts, topCategories } from "@/data/products";
+import { SUBNAV_CATEGORY_COUNT, categoryLabel, categoryPath, categoryTree, formatPrice, offerFor, productUrl, searchProducts, topCategories, type SectionLabels } from "@/data/products";
 
-const quickLinks = [
-  { label: "Today's Deals", href: "/products?sort=discount" },
-  { label: "Best Sellers", href: "/products?sort=popular" },
-  { label: "New Arrivals", href: "/products?sort=new" },
+/** Deals links under the search bar; their names come from Admin → Homepage sections */
+const quickLinksFor = (l: SectionLabels) => [
+  { label: l.navDeals, href: "/products?sort=discount" },
+  { label: l.navBestSellers, href: "/products?sort=popular" },
+  { label: l.navNew, href: "/products?sort=new" },
 ];
 
 function IconBadge({ count, bump }: { count: number; bump?: number }) {
@@ -34,6 +35,7 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const { storefront, cartCount, cartBump, wishlist, customer } = useStore();
+  const quickLinks = quickLinksFor(storefront.labels);
   const categories = storefront.categories;
   const mainCategories = topCategories(categories);
   const tree = categoryTree(categories);

@@ -38,7 +38,6 @@ export default function CheckoutView({ razorpay }: { razorpay: { available: bool
   useEffect(() => setCoupon(loadCoupon()), []);
 
   const [payment, setPayment] = useState<PaymentMethod>(razorpay.available ? "razorpay" : "cod");
-  const { quote, loading } = useQuote(coupon, payment);
 
   const [contact, setContact] = useState({ name: "", phone: "", email: "" });
   const [address, setAddress] = useState<Address>(blank);
@@ -68,11 +67,13 @@ export default function CheckoutView({ razorpay }: { razorpay: { available: bool
     }
   }, [customer, customerReady]);
 
+  const finalAddress = chosen >= 0 && customer ? customer.addresses[chosen] : address;
+  // the delivery charge follows the address pincode (Kerala / outside Kerala)
+  const { quote, loading } = useQuote(coupon, payment, finalAddress?.pincode);
+
   useEffect(() => {
     if (!quote.codAvailable && payment === "cod" && razorpay.available) setPayment("razorpay");
   }, [quote.codAvailable, payment, razorpay.available]);
-
-  const finalAddress = chosen >= 0 && customer ? customer.addresses[chosen] : address;
   const aErr = useMemo(() => (chosen >= 0 ? {} : addressErrors(address)), [address, chosen]);
   const cErr: Partial<Record<"name" | "phone" | "email", string>> = {};
   if (!customer) {
