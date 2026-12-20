@@ -367,7 +367,7 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
           )}
 
           {/* offers */}
-          {storefront.offers.length > 0 && (
+          {s.showOffersBox && storefront.offers.length > 0 && (
             <div className="mt-7 rounded-xl border border-aura-line bg-white p-4">
               <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-aura-ink">
                 <BadgePercent className="h-4 w-4 text-aura-terracotta" /> Available offers
@@ -396,6 +396,7 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
           )}
 
           {/* delivery */}
+          {s.showDeliveryBox && (
           <div className="mt-4 rounded-xl border border-aura-line bg-white p-4">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-aura-ink">
               <Truck className="h-4 w-4 text-aura-emerald" /> Delivery
@@ -437,6 +438,7 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
               )}
             </ul>
           </div>
+          )}
 
           {/* highlights + description */}
           {p.highlights.length > 0 && (

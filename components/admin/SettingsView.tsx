@@ -47,6 +47,27 @@ export default function SettingsView() {
       </section>
 
       <section className="rounded-lg border border-black/5 bg-white p-5">
+        <h2 className="font-bold text-aura-ink">Product page</h2>
+        <p className="mb-4 text-sm text-aura-muted">Show or hide these boxes under the Add to bag / Buy now buttons on every product page.</p>
+        <div className="divide-y divide-black/5">
+          <div className="flex items-center justify-between gap-4 py-3">
+            <div>
+              <p className="text-sm font-semibold text-aura-ink">Available offers</p>
+              <p className="text-xs text-aura-muted">Coupon codes shoppers can copy. Shown only when there are active coupons.</p>
+            </div>
+            <Toggle label="Available offers box" checked={s.showOffersBox} onChange={(v) => set({ showOffersBox: v })} onLabel="Shown" offLabel="Hidden" />
+          </div>
+          <div className="flex items-center justify-between gap-4 py-3">
+            <div>
+              <p className="text-sm font-semibold text-aura-ink">Delivery</p>
+              <p className="text-xs text-aura-muted">Pincode check, delivery date and charge, Cash on Delivery and returns lines.</p>
+            </div>
+            <Toggle label="Delivery box" checked={s.showDeliveryBox} onChange={(v) => set({ showDeliveryBox: v })} onLabel="Shown" offLabel="Hidden" />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-lg border border-black/5 bg-white p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="font-bold text-aura-ink">Cash on Delivery</h2>
           <Toggle label="Cash on Delivery" checked={s.codEnabled} onChange={(v) => set({ codEnabled: v })} onLabel="On" offLabel="Off" />

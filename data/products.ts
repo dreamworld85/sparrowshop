@@ -164,6 +164,10 @@ export interface Settings {
   welcomeEmails: boolean;
   /** Email the customer each time their account is signed in to */
   signInAlerts: boolean;
+  /** Product page: show the "Available offers" box */
+  showOffersBox: boolean;
+  /** Product page: show the "Delivery" box (pincode check, charge, COD, returns) */
+  showDeliveryBox: boolean;
 }
 
 export interface StoreContent {
@@ -265,6 +269,8 @@ export const DEFAULT_SETTINGS: Settings = {
   orderEmails: true,
   welcomeEmails: true,
   signInAlerts: true,
+  showOffersBox: true,
+  showDeliveryBox: true,
 };
 
 export const INDIAN_STATES = [
@@ -670,6 +676,8 @@ export function normalizeContent(raw: unknown): StoreContent {
     orderEmails: st.orderEmails !== false,
     welcomeEmails: st.welcomeEmails !== false,
     signInAlerts: st.signInAlerts !== false,
+    showOffersBox: st.showOffersBox !== false,
+    showDeliveryBox: st.showDeliveryBox !== false,
   };
 
   return {
