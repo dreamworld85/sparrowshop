@@ -8,8 +8,8 @@
    had to change: "emerald" = primary purple, "terracotta" = offer red.
    ------------------------------------------------------------------ */
 @theme {
-  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
   /* Core brand */
   --color-aura-night: #4a1fb8;      /* top utility bar */

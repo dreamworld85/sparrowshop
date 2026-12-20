@@ -6,7 +6,6 @@ import Logo, { logoFor } from "@/components/Logo";
 import { useStore } from "@/context/StoreContext";
 import { brand, topCategories } from "@/data/products";
 import Link from "next/link";
-import { WhatsAppIcon, whatsappLink } from "@/components/WhatsAppButton";
 
 const perks = [
   { icon: Truck, title: "Fast delivery", text: "Across India, tracked end to end" },
@@ -102,11 +101,6 @@ export default function Footer() {
           <li className="pt-2">
             <a href={`tel:${brand.supportPhone.replace(/\s/g, "")}`} className="flex items-center gap-2 text-white hover:text-[#ffd60a]">
               <Phone className="h-4 w-4 text-[#ffd60a]" /> {brand.supportPhone}
-            </a>
-          </li>
-          <li>
-            <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white hover:text-[#ffd60a]">
-              <WhatsAppIcon className="h-4 w-4 text-[#25d366]" /> WhatsApp {brand.whatsapp}
             </a>
           </li>
           <li className="flex items-center gap-2 text-white">
