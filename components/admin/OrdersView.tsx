@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, Download, LoaderCircle, Phone, RefreshCw, Search, Truck } from "lucide-react";
+import { Copy, Download, FileText, LoaderCircle, Phone, Printer, RefreshCw, RotateCcw, Save, Search, Truck } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import { useAdmin } from "@/components/admin/AdminContext";
 import { Button, Field, Modal, inputCls } from "@/components/admin/ui";
 import { formatPrice } from "@/data/products";
-import { ORDER_STATUS_LABEL, formatAddress, type Order, type OrderStatus, type PaymentStatus } from "@/data/orders";
+import { ORDER_STATUS_LABEL, formatAddress, parcelOf, type Order, type OrderStatus, type PackageInfo, type PaymentStatus } from "@/data/orders";
+import { invoiceDue } from "@/data/gst";
 
 const TABS: { id: string; label: string; match: (o: Order) => boolean }[] = [
   { id: "todo", label: "To process", match: (o) => o.status === "placed" || o.status === "confirmed" },
@@ -15,6 +16,7 @@ const TABS: { id: string; label: string; match: (o: Order) => boolean }[] = [
   { id: "delivered", label: "Delivered", match: (o) => o.status === "delivered" },
   { id: "unpaid", label: "Awaiting payment", match: (o) => o.status === "pending_payment" },
   { id: "cancelled", label: "Cancelled", match: (o) => o.status === "cancelled" },
+  { id: "returned", label: "Returned", match: (o) => o.status === "returned" },
   { id: "all", label: "All", match: () => true },
 ];
 
@@ -26,7 +28,7 @@ const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string }>> = {
 };
 
 export const statusTone = (s: OrderStatus) =>
-  s === "cancelled"
+  s === "cancelled" || s === "returned"
     ? "bg-red-50 text-red-700"
     : s === "delivered"
       ? "bg-aura-sage text-aura-emerald"
@@ -60,9 +62,41 @@ export function useOrders() {
   return { orders, setOrders, error, reload: load };
 }
 
+/** Opens the printable invoice / label pages in a new tab */
+export const openPrint = (kind: "invoice" | "label", ids: string[], extra = "") =>
+  window.open(`/print/${kind}?ids=${encodeURIComponent(ids.join(","))}&print=1${extra}`, "_blank", "noopener");
+
+/** Orders still to ship: confirmed or packed (placed COD orders too, once you confirm them) */
+const toShip = (o: Order) => o.status === "confirmed" || o.status === "packed";
+
+/** One row per product, the layout Shiprocket / Delhivery bulk upload sheets use */
+export function shippingCsv(orders: Order[], packs: Map<string, { packWeight?: number; packLength?: number; packWidth?: number; packHeight?: number }>) {
+  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const head = [
+    "Order ID", "Order Date", "Invoice No", "Customer Name", "Phone", "Email", "Address Line 1", "Address Line 2", "Landmark", "City", "State",
+    "Pincode", "Country", "Product Name", "SKU", "HSN", "Quantity", "Unit Price", "Weight (kg)", "Length (cm)", "Breadth (cm)", "Height (cm)",
+    "Payment Mode", "COD Amount", "Invoice Value", "Shipping Charges", "Courier", "AWB",
+  ];
+  const rows = orders.flatMap((o) => {
+    const parcel = parcelOf(o, packs);
+    const cod = o.payment.method === "cod" && o.payment.status !== "paid";
+    const a = o.address;
+    return o.items.map((it) => [
+      o.id, new Date(o.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), o.invoice?.number ?? "", a.name, a.phone, o.customer.email,
+      a.line1, a.line2, a.landmark, a.city, a.state, a.pincode, "India",
+      `${it.title}${it.variantLabel ? ` (${it.variantLabel})` : ""}`, it.sku ?? "", it.hsn ?? "", it.qty, it.price,
+      parcel.weight ?? "", parcel.length ?? "", parcel.width ?? "", parcel.height ?? "",
+      cod ? "COD" : "Prepaid", cod ? o.total : 0, o.total, o.shipping, o.tracking?.courier ?? "", o.tracking?.number ?? "",
+    ]);
+  });
+  return [head, ...rows].map((r) => r.map(esc).join(",")).join("\n");
+}
+
 export default function OrdersView() {
-  const { refreshPending } = useAdmin();
+  const { refreshPending, content, notify } = useAdmin();
   const { orders, setOrders, error, reload } = useOrders();
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const packs = useMemo(() => new Map(content.products.map((p) => [p.id, p])), [content.products]);
   const [tab, setTab] = useState("todo");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -106,6 +140,34 @@ export default function OrdersView() {
 
   const current = orders?.find((o) => o.id === open);
 
+  const toggle = (id: string) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const allPicked = list.length > 0 && list.every((o) => picked.has(o.id));
+  const pickedOrders = (orders ?? []).filter((o) => picked.has(o.id));
+
+  /** Selected orders, or (with nothing selected) every confirmed / packed order */
+  const exportShipping = () => {
+    const chosen = pickedOrders.length ? pickedOrders : (orders ?? []).filter(toShip);
+    if (!chosen.length) return notify("No confirmed or packed orders to export. Select orders first.", { tone: "error" });
+    const url = URL.createObjectURL(new Blob(["\ufeff" + shippingCsv(chosen, packs)], { type: "text/csv;charset=utf-8" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `shipping-orders-${new Date().toISOString().slice(0, 10)}.csv` });
+    a.click();
+    URL.revokeObjectURL(url);
+    notify(`${chosen.length} order${chosen.length === 1 ? "" : "s"} exported for shipping`);
+  };
+  const bulkInvoices = () => {
+    const due = pickedOrders.filter((o) => o.invoice || invoiceDue(o));
+    if (!due.length) return notify("None of the selected orders is confirmed or paid yet, so they have no invoice.", { tone: "error" });
+    openPrint("invoice", due.map((o) => o.id));
+    // invoice numbers are issued on the server; refresh so they show here too
+    setTimeout(reload, 2500);
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -119,6 +181,9 @@ export default function OrdersView() {
           </Button>
           <Button variant="outline" onClick={exportCsv} disabled={!list.length}>
             <Download className="h-4 w-4" /> Export CSV
+          </Button>
+          <Button variant="outline" onClick={exportShipping} disabled={!orders?.length}>
+            <Truck className="h-4 w-4" /> Export for shipping
           </Button>
         </div>
       </div>
@@ -146,6 +211,24 @@ export default function OrdersView() {
         <input className={`${inputCls} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Order number, name, phone or email" />
       </label>
 
+      {picked.size > 0 && (
+        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-aura-emerald/30 bg-aura-sage px-4 py-2.5 text-sm shadow-sm">
+          <b className="mr-1 text-aura-ink">{picked.size} selected</b>
+          <Button variant="outline" onClick={bulkInvoices}>
+            <FileText className="h-4 w-4" /> GST invoices
+          </Button>
+          <Button variant="outline" onClick={() => openPrint("label", [...picked])}>
+            <Printer className="h-4 w-4" /> Shipping labels
+          </Button>
+          <Button variant="outline" onClick={exportShipping}>
+            <Download className="h-4 w-4" /> Shipping CSV
+          </Button>
+          <button className="ml-auto text-xs font-semibold text-aura-muted hover:text-aura-ink" onClick={() => setPicked(new Set())}>
+            Clear
+          </button>
+        </div>
+      )}
+
       {error && <p className="text-sm font-medium text-red-600">{error}</p>}
       {!orders ? (
         <div className="grid place-items-center py-16">
@@ -157,12 +240,30 @@ export default function OrdersView() {
         </div>
       ) : (
         <ul className="divide-y divide-aura-line overflow-hidden rounded-lg border border-black/5 bg-white">
+          <li className="flex items-center gap-3 bg-aura-canvas/60 px-4 py-2 text-xs font-semibold text-aura-muted">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-aura-emerald"
+              aria-label="Select all orders in this list"
+              checked={allPicked}
+              onChange={() => setPicked(allPicked ? new Set() : new Set(list.map((o) => o.id)))}
+            />
+            Select all {list.length}
+          </li>
           {list.map((o) => (
-            <li key={o.id}>
+            <li key={o.id} className="flex items-center">
+              <input
+                type="checkbox"
+                className="ml-4 h-4 w-4 shrink-0 accent-aura-emerald"
+                aria-label={`Select order ${o.id}`}
+                checked={picked.has(o.id)}
+                onChange={() => toggle(o.id)}
+              />
               <button onClick={() => setOpen(o.id)} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-aura-canvas md:grid-cols-[170px_1fr_120px_150px_110px]">
                 <span>
                   <span className="block font-mono text-sm font-bold text-aura-ink">{o.id}</span>
                   <span className="text-xs text-aura-muted">{when(o.createdAt)}</span>
+                  {o.invoice && <span className="block font-mono text-[11px] text-aura-emerald">{o.invoice.number}</span>}
                 </span>
                 <span className="text-right text-sm font-bold text-aura-ink md:hidden">{formatPrice(o.total)}</span>
                 <span className="min-w-0 text-sm">
@@ -200,6 +301,14 @@ export default function OrdersView() {
 
 function OrderDetail({ order: o, onClose, onSaved }: { order: Order; onClose: () => void; onSaved: (o: Order) => void }) {
   const { notify, ask, content } = useAdmin();
+  const markReturned = async () => {
+    const ok = await ask({
+      title: `Mark order ${o.id} as returned?`,
+      body: `The items go back into stock.${o.payment.status === "paid" ? " Refund the customer from your Razorpay dashboard (or by bank transfer for COD), then mark the payment as refunded here." : ""}`,
+      confirm: "Mark as returned",
+    });
+    if (ok) patch({ status: "returned", note: note || "Returned to store" });
+  };
   // packing details come from the product as it is now in the admin
   const packOf = (id: string) => content.products.find((p) => p.id === id);
   const packLines = o.items.map((it) => {
@@ -214,8 +323,22 @@ function OrderDetail({ order: o, onClose, onSaved }: { order: Order; onClose: ()
   const [note, setNote] = useState("");
   const [shipping, setShipping] = useState(false);
   const [tracking, setTracking] = useState({ courier: o.tracking?.courier ?? "", number: o.tracking?.number ?? "", url: o.tracking?.url ?? "" });
+  // parcel size: what was saved for this order, otherwise worked out from the products
+  const suggested = parcelOf(o, new Map(content.products.map((p) => [p.id, p])));
+  const asText = (n?: number) => (n ? String(n) : "");
+  const [parcel, setParcel] = useState({
+    weight: asText(o.package?.weight ?? suggested.weight),
+    length: asText(o.package?.length ?? suggested.length),
+    width: asText(o.package?.width ?? suggested.width),
+    height: asText(o.package?.height ?? suggested.height),
+  });
+  const packageBody = (): PackageInfo => {
+    const n = (v: string) => (v.trim() === "" ? undefined : Number(v));
+    return { weight: n(parcel.weight), length: n(parcel.length), width: n(parcel.width), height: n(parcel.height) };
+  };
+  const canInvoice = !!o.invoice || invoiceDue(o);
 
-  const patch = async (body: { status?: OrderStatus; note?: string; paymentStatus?: PaymentStatus; tracking?: typeof tracking }) => {
+  const patch = async (body: { status?: OrderStatus; note?: string; paymentStatus?: PaymentStatus; tracking?: typeof tracking; package?: PackageInfo }) => {
     setBusy(true);
     const r = await fetch(`/api/admin/orders/${encodeURIComponent(o.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = (await r.json().catch(() => ({}))) as Order & { error?: string };
@@ -249,10 +372,38 @@ function OrderDetail({ order: o, onClose, onSaved }: { order: Order; onClose: ()
           <div className="flex flex-wrap items-center gap-2">
             <span className={`rounded-full px-3 py-1 text-sm font-bold ${statusTone(o.status)}`}>{ORDER_STATUS_LABEL[o.status]}</span>
             <span className="text-sm text-aura-muted">Placed {when(o.createdAt)}</span>
+            {o.invoice && <span className="rounded bg-aura-sage px-2 py-0.5 font-mono text-xs font-semibold text-aura-emerald">Invoice {o.invoice.number}</span>}
           </div>
 
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              disabled={!canInvoice}
+              title={canInvoice ? "" : "The invoice is issued once the order is confirmed or paid online"}
+              onClick={() => {
+                openPrint("invoice", [o.id]);
+                // the server gives the invoice its number; show it here too
+                if (!o.invoice) setTimeout(() => fetch("/api/admin/orders").then((r) => r.json()).then((all: Order[]) => { const x = all.find((y) => y.id === o.id); if (x) onSaved(x); }), 2000);
+              }}
+            >
+              <FileText className="h-4 w-4" /> GST invoice
+            </Button>
+            <Button variant="outline" onClick={() => openPrint("label", [o.id])}>
+              <Printer className="h-4 w-4" /> Shipping label 4×6
+            </Button>
+            <Button variant="outline" onClick={() => openPrint("label", [o.id], "&size=a4")}>
+              <Printer className="h-4 w-4" /> Label on A4
+            </Button>
+            {o.status === "delivered" && (
+              <Button variant="outline" disabled={busy} onClick={markReturned}>
+                <RotateCcw className="h-4 w-4" /> Mark as returned
+              </Button>
+            )}
+          </div>
+          {!canInvoice && o.status === "placed" && <p className="-mt-3 text-xs text-aura-muted">The GST invoice gets its number when you confirm this order.</p>}
+
           {/* actions */}
-          {o.status !== "cancelled" && o.status !== "delivered" && (
+          {o.status !== "cancelled" && o.status !== "delivered" && o.status !== "returned" && (
             <div className="rounded-lg border border-aura-line bg-aura-canvas p-4">
               {shipping ? (
                 <div className="space-y-3">
@@ -277,7 +428,7 @@ function OrderDetail({ order: o, onClose, onSaved }: { order: Order; onClose: ()
                     <Button
                       disabled={busy}
                       onClick={async () => {
-                        await patch({ status: "shipped", tracking, note: note || undefined });
+                        await patch({ status: "shipped", tracking, package: packageBody(), note: note || undefined });
                         setShipping(false);
                       }}
                     >
@@ -346,6 +497,45 @@ function OrderDetail({ order: o, onClose, onSaved }: { order: Order; onClose: ()
             </p>
           )}
 
+          {o.status !== "cancelled" && o.status !== "pending_payment" && (
+            <section className="rounded-lg border border-aura-line p-4">
+              <h3 className="mb-1 flex items-center gap-2 text-sm font-bold text-aura-ink">
+                <Truck className="h-4 w-4 text-aura-emerald" /> Shipping &amp; fulfillment
+              </h3>
+              <p className="mb-3 text-xs text-aura-muted">Used on the shipping label and the shipping CSV. The courier and AWB are shown to the customer once shipped.</p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {(
+                  [
+                    ["weight", "Weight (kg)", "0.01"],
+                    ["length", "Length (cm)", "0.1"],
+                    ["width", "Width (cm)", "0.1"],
+                    ["height", "Height (cm)", "0.1"],
+                  ] as const
+                ).map(([k, label, step]) => (
+                  <Field key={k} label={label}>
+                    <input className={inputCls} type="number" min={0} step={step} inputMode="decimal" value={parcel[k]} onChange={(e) => setParcel({ ...parcel, [k]: e.target.value })} />
+                  </Field>
+                ))}
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label="Courier partner">
+                  <input className={inputCls} value={tracking.courier} onChange={(e) => setTracking({ ...tracking, courier: e.target.value })} placeholder="e.g. Delhivery, Shiprocket, India Post" />
+                </Field>
+                <Field label="AWB / tracking number">
+                  <input className={`${inputCls} font-mono`} value={tracking.number} onChange={(e) => setTracking({ ...tracking, number: e.target.value })} />
+                </Field>
+                <Field label="Tracking link (optional)" className="sm:col-span-2">
+                  <input className={inputCls} value={tracking.url} onChange={(e) => setTracking({ ...tracking, url: e.target.value })} placeholder="https://" />
+                </Field>
+              </div>
+              <div className="mt-3">
+                <Button variant="outline" disabled={busy} onClick={() => patch({ package: packageBody(), tracking })}>
+                  <Save className="h-4 w-4" /> Save shipping details
+                </Button>
+              </div>
+            </section>
+          )}
+
           <div>
             <h3 className="mb-2 text-sm font-bold text-aura-ink">History</h3>
             <ol className="space-y-2">
@@ -383,6 +573,22 @@ function OrderDetail({ order: o, onClose, onSaved }: { order: Order; onClose: ()
             <p className="text-aura-ink/80">{formatAddress(o.address)}</p>
             <p className="text-aura-muted">+91 {o.address.phone}</p>
           </section>
+          {(o.billing || o.buyerGstin) && (
+            <section className="rounded-lg border border-aura-line p-4">
+              <h3 className="mb-2 font-bold text-aura-ink">Bill to</h3>
+              {o.billing && (
+                <>
+                  <p className="font-semibold">{o.billing.name}</p>
+                  <p className="text-aura-ink/80">{formatAddress(o.billing)}</p>
+                </>
+              )}
+              {o.buyerGstin && (
+                <p className="mt-1">
+                  GSTIN <span className="font-mono font-semibold">{o.buyerGstin}</span>
+                </p>
+              )}
+            </section>
+          )}
           <section className="rounded-lg border border-aura-line p-4">
             <h3 className="mb-2 font-bold text-aura-ink">Payment</h3>
             <dl className="space-y-1.5">

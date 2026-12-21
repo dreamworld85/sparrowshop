@@ -7,6 +7,7 @@ import { Banknote, Check, CreditCard, LoaderCircle, Lock, Pencil, Plus, ShieldCh
 import SmartImage from "@/components/SmartImage";
 import { useStore } from "@/context/StoreContext";
 import { INDIAN_STATES, deliveryWindow, formatPrice } from "@/data/products";
+import { gstinProblem } from "@/data/gst";
 import { EMAIL_RE, PHONE_RE, addressErrors, cleanPhone, formatAddress, type Address, type PaymentMethod } from "@/data/orders";
 import { PriceDetails } from "@/components/shop/CartView";
 import { loadCoupon, saveCoupon, useQuote } from "@/components/shop/useQuote";
@@ -43,6 +44,11 @@ export default function CheckoutView({ razorpay }: { razorpay: { available: bool
   const [address, setAddress] = useState<Address>(blank);
   const [chosen, setChosen] = useState<number>(-1); // index of a saved address, -1 = form
   const [saveAddr, setSaveAddr] = useState(true);
+  // optional GST details for a business purchase / separate billing address
+  const [bizOpen, setBizOpen] = useState(false);
+  const [diffBill, setDiffBill] = useState(false);
+  const [billing, setBilling] = useState<Address>(blank);
+  const [gstin, setGstin] = useState("");
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -81,6 +87,8 @@ export default function CheckoutView({ razorpay }: { razorpay: { available: bool
     if (!PHONE_RE.test(cleanPhone(contact.phone))) cErr.phone = "Enter a 10-digit mobile number";
     if (contact.email && !EMAIL_RE.test(contact.email)) cErr.email = "Enter a valid email";
   } else if (!customer.email && contact.email && !EMAIL_RE.test(contact.email)) cErr.email = "Enter a valid email";
+  const bErr = useMemo(() => (bizOpen && diffBill ? addressErrors(billing) : {}), [bizOpen, diffBill, billing]);
+  const gstErr = bizOpen && gstin ? gstinProblem(gstin, diffBill ? billing.state : finalAddress?.state) : "";
   const payOk = (payment === "cod" && quote.codAvailable) || (payment === "razorpay" && razorpay.available);
 
   if (cartReady && !cart.length && !busy)
@@ -96,7 +104,7 @@ export default function CheckoutView({ razorpay }: { razorpay: { available: bool
   const place = async () => {
     setTried(true);
     setError("");
-    if (Object.keys(aErr).length || Object.keys(cErr).length) {
+    if (Object.keys(aErr).length || Object.keys(cErr).length || Object.keys(bErr).length || gstErr) {
       document.querySelector("[data-invalid=true]")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
@@ -122,6 +130,8 @@ export default function CheckoutView({ razorpay }: { razorpay: { available: bool
             ? { name: customer.name || finalAddress.name, phone: customer.phone || finalAddress.phone, email: customer.email || contact.email }
             : contact,
           address: finalAddress,
+          billing: bizOpen && diffBill ? billing : undefined,
+          gstin: bizOpen && gstin ? gstin : undefined,
           saveAddress: !!customer && chosen < 0 && saveAddr,
         }),
       });
@@ -322,6 +332,73 @@ export default function CheckoutView({ razorpay }: { razorpay: { available: bool
                 )}
               </div>
             )}
+
+            {/* optional: GST invoice in a business name / different billing address */}
+            <div className="mt-4 border-t border-aura-line pt-3">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-aura-ink">
+                <input type="checkbox" checked={bizOpen} onChange={(e) => setBizOpen(e.target.checked)} className="h-4 w-4 accent-aura-emerald" />
+                Add GSTIN or a different billing address (optional)
+              </label>
+              {bizOpen && (
+                <div className="mt-3 space-y-3">
+                  <div data-invalid={tried && !!gstErr}>
+                    <TextField label="Business GSTIN (optional)" value={gstin} onChange={(v) => setGstin(v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 15))} error={tried ? gstErr : ""} />
+                    <p className="mt-1 text-xs text-aura-muted">Your GST invoice will show this GSTIN so you can claim input tax credit.</p>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={diffBill} onChange={(e) => setDiffBill(e.target.checked)} className="h-4 w-4 accent-aura-emerald" />
+                    Billing address is different from the delivery address
+                  </label>
+                  {diffBill && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <TextField label="Name / company name" value={billing.name} onChange={(v) => setBilling({ ...billing, name: v })} error={tried ? bErr.name : ""} autoComplete="billing name" />
+                      <TextField
+                        label="Phone"
+                        value={billing.phone}
+                        onChange={(v) => setBilling({ ...billing, phone: v.replace(/[^\d+ ]/g, "").slice(0, 14) })}
+                        error={tried ? bErr.phone : ""}
+                        inputMode="tel"
+                        prefix="+91"
+                        autoComplete="billing tel"
+                      />
+                      <TextField
+                        label="Building, street"
+                        value={billing.line1}
+                        onChange={(v) => setBilling({ ...billing, line1: v })}
+                        error={tried ? bErr.line1 : ""}
+                        className="sm:col-span-2"
+                        autoComplete="billing address-line1"
+                      />
+                      <TextField label="Area (optional)" value={billing.line2} onChange={(v) => setBilling({ ...billing, line2: v })} autoComplete="billing address-line2" />
+                      <TextField
+                        label="Pincode"
+                        value={billing.pincode}
+                        onChange={(v) => setBilling({ ...billing, pincode: v.replace(/\D/g, "").slice(0, 6) })}
+                        error={tried ? bErr.pincode : ""}
+                        inputMode="numeric"
+                        autoComplete="billing postal-code"
+                      />
+                      <TextField label="City / town" value={billing.city} onChange={(v) => setBilling({ ...billing, city: v })} error={tried ? bErr.city : ""} autoComplete="billing address-level2" />
+                      <label className="block" data-invalid={tried && !!bErr.state}>
+                        <span className="mb-1 block text-sm font-medium text-aura-ink">State</span>
+                        <select
+                          value={billing.state}
+                          onChange={(e) => setBilling({ ...billing, state: e.target.value })}
+                          autoComplete="billing address-level1"
+                          className={`h-12 w-full rounded-lg border bg-white px-3 text-[16px] outline-none focus:border-aura-emerald ${tried && bErr.state ? "border-red-500" : "border-black/15"}`}
+                        >
+                          <option value="">Choose state</option>
+                          {INDIAN_STATES.map((st) => (
+                            <option key={st}>{st}</option>
+                          ))}
+                        </select>
+                        {tried && bErr.state && <span className="mt-1 block text-xs font-medium text-red-600">{bErr.state}</span>}
+                      </label>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </Step>
 
           {/* 3. summary */}

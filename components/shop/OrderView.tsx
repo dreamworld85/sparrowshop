@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, CircleCheck, Clock, Copy, CreditCard, LoaderCircle, MapPin, Package, Truck, CircleX } from "lucide-react";
+import { Check, CircleCheck, FileText, Clock, Copy, CreditCard, LoaderCircle, MapPin, Package, Truck, CircleX } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import { useStore } from "@/context/StoreContext";
 import { formatPrice } from "@/data/products";
 import { ORDER_STATUS_LABEL, ORDER_STEPS, formatAddress, type Order } from "@/data/orders";
 
-type PublicOrder = Omit<Order, "accessKey" | "customerId" | "stockDeducted">;
+type PublicOrder = Omit<Order, "accessKey" | "customerId" | "stockDeducted" | "invoice" | "package"> & { invoiceNo?: string };
 
 const when = (t: number) => new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -242,6 +242,16 @@ export default function OrderView({ order: o, accessKey, justPaid, canPayOnline 
                 {{ pending: o.payment.method === "cod" ? "pay at delivery" : "pending", paid: "paid", failed: "not completed", refunded: "refunded" }[o.payment.status]}
               </b>
             </p>
+            {o.invoiceNo && (
+              <a
+                href={`/print/invoice?ids=${encodeURIComponent(o.id)}&key=${encodeURIComponent(accessKey)}&print=1`}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 flex items-center justify-center gap-2 rounded-lg border border-aura-emerald px-3 py-2.5 text-sm font-bold text-aura-emerald transition hover:bg-aura-sage"
+              >
+                <FileText className="h-4 w-4" /> Download GST invoice
+              </a>
+            )}
           </section>
 
           {canCancel &&

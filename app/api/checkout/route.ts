@@ -5,6 +5,7 @@ import { deductStock, expireUnpaid, newOrderId, quoteFor } from "@/lib/shop";
 import { currentCustomer } from "@/lib/customer-auth";
 import { createRazorpayOrder, razorpayKeys } from "@/lib/razorpay";
 import { brand } from "@/data/products";
+import { gstinProblem } from "@/data/gst";
 import {
   EMAIL_RE,
   PHONE_RE,
@@ -25,6 +26,10 @@ interface Body {
   payment?: PaymentMethod;
   contact?: { name?: string; phone?: string; email?: string };
   address?: Partial<Address>;
+  /** Billing address, only when different from the delivery address */
+  billing?: Partial<Address>;
+  /** Business GSTIN for a GST invoice in the company's name */
+  gstin?: string;
   saveAddress?: boolean;
 }
 
@@ -39,6 +44,16 @@ export async function POST(req: Request) {
   const address = cleanAddress(body.address ?? {});
   const aErr = addressErrors(address);
   if (Object.keys(aErr).length) return bad("Please check the delivery address.", 400, { fields: aErr });
+  let billing: Address | undefined;
+  if (body.billing) {
+    billing = cleanAddress(body.billing);
+    if (Object.keys(addressErrors(billing)).length) return bad("Please check the billing address.");
+  }
+  const buyerGstin = String(body.gstin ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 15);
+  if (buyerGstin) {
+    const problem = gstinProblem(buyerGstin, (billing ?? address).state);
+    if (problem) return bad(`GSTIN: ${problem}`);
+  }
   const contact = {
     name: (body.contact?.name || address.name).trim().slice(0, 80),
     phone: cleanPhone(body.contact?.phone || address.phone),
@@ -68,6 +83,8 @@ export async function POST(req: Request) {
         customerId: customer?.id,
         customer: contact,
         address,
+        ...(billing ? { billing } : {}),
+        ...(buyerGstin ? { buyerGstin } : {}),
         items: quote.lines.map(({ key: _k, available: _a, problem: _p, ...it }) => it),
         mrpTotal: quote.mrpTotal,
         subtotal: quote.subtotal,

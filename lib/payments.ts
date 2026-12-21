@@ -1,6 +1,7 @@
 import { tx } from "@/lib/content";
 import { deductStock } from "@/lib/shop";
 import { notifyOrder } from "@/lib/order-notify";
+import { ensureInvoice } from "@/lib/invoice";
 
 /** Marks an order paid (from the browser callback or the webhook). Safe to call twice. */
 export async function markPaid(match: { orderId?: string; razorpayOrderId?: string }, paymentId: string) {
@@ -19,6 +20,8 @@ export async function markPaid(match: { orderId?: string; razorpayOrderId?: stri
     }
     return o;
   }, ["orders", "inventory"]);
+  // paid online = invoice is due
+  if (order) await ensureInvoice(order.id).catch((e) => console.error("[invoice]", e));
   // "Order placed" email (sent once, even if the browser and the webhook both confirm)
   if (order?.status === "placed") void notifyOrder(order.id, "placed");
   return order;

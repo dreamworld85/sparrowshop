@@ -85,6 +85,7 @@ export function newOrderId(existing: Set<string>) {
 
 /** What a shopper may see about their order (everything except internal fields). */
 export const publicOrder = (o: Order) => {
-  const { accessKey: _k, customerId: _c, stockDeducted: _s, ...rest } = o;
-  return rest;
+  // the invoice's seller copy and the parcel details stay on the server; the customer only needs the invoice number
+  const { accessKey: _k, customerId: _c, stockDeducted: _s, invoice, package: _p, ...rest } = o;
+  return { ...rest, invoiceNo: invoice?.number };
 };

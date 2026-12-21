@@ -7,6 +7,7 @@
  * is safe to use on both the server and in the browser.
  */
 
+import { cleanHsn, normalizeSeller, optRate, type SellerInfo } from "@/data/gst";
 import { normalizeAppearance, type Appearance } from "./theme";
 import { normalizePages, type Pages } from "./pages";
 export type { Appearance } from "./theme";
@@ -86,6 +87,10 @@ export interface Product {
   codAvailable?: boolean;
   /** false = this product can't be returned */
   returnsAvailable?: boolean;
+  /** HSN code for the GST invoice ("" = the store default) */
+  hsn?: string;
+  /** GST % included in the price (undefined = the store default) */
+  gstRate?: number;
   /** Packing details, admin only (never sent to the shop): weight in kg, size in cm */
   packWeight?: number;
   packLength?: number;
@@ -197,6 +202,8 @@ export interface StoreContent {
   pages: Pages;
   /** Names of the homepage sections and the deals links (Admin → Homepage sections) */
   labels: SectionLabels;
+  /** Business details for GST invoices and shipping labels (admin only, not sent to the shop) */
+  seller: SellerInfo;
 }
 
 export interface SectionLabels {
@@ -645,6 +652,8 @@ function normalizeProduct(p: any): Product {
     shippingOutside: optFee(p?.shippingOutside),
     codAvailable: p?.codAvailable !== false,
     returnsAvailable: p?.returnsAvailable !== false,
+    hsn: cleanHsn(p?.hsn) || undefined,
+    gstRate: optRate(p?.gstRate),
     packWeight: optDim(p?.packWeight),
     packLength: optDim(p?.packLength),
     packWidth: optDim(p?.packWidth),
@@ -743,6 +752,7 @@ export function normalizeContent(raw: unknown): StoreContent {
     appearance: normalizeAppearance(r.appearance),
     pages: normalizePages(r.pages),
     labels: normalizeLabels(r.labels),
+    seller: normalizeSeller(r.seller),
   };
 }
 

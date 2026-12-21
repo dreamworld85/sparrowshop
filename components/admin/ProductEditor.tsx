@@ -1,5 +1,6 @@
 "use client";
 
+import { GST_RATES } from "@/data/gst";
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { Plus, Star, Trash2, X } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
@@ -294,6 +295,36 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
               <span className="text-aura-muted"> · {p.status === "live" ? "shown in the shop" : "saved but hidden from shoppers"}</span>
             </span>
           </div>
+
+          {/* ---------------- GST ---------------- */}
+          <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
+            <legend className="px-1 text-sm font-semibold text-aura-ink">GST (for invoices)</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="HSN code"
+                hint={`4–8 digits, e.g. 6204 for dresses, 3304 for skincare.${content.seller.defaultHsn ? ` Empty = ${content.seller.defaultHsn} (store default).` : ""}`}
+              >
+                <input
+                  className={`${inputCls} font-mono`}
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={p.hsn ?? ""}
+                  placeholder={content.seller.defaultHsn || "e.g. 6204"}
+                  onChange={(e) => set("hsn", e.target.value.replace(/\D/g, "") || undefined)}
+                />
+              </Field>
+              <Field label="GST rate" hint="Included in the price. The invoice splits it into CGST + SGST (same state) or IGST.">
+                <select className={inputCls} value={p.gstRate ?? ""} onChange={(e) => set("gstRate", e.target.value === "" ? undefined : Number(e.target.value))}>
+                  <option value="">Store default ({content.seller.defaultGstRate}%)</option>
+                  {GST_RATES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}%
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          </fieldset>
 
           {/* ---------------- options & variants ---------------- */}
           <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">

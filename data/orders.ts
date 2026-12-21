@@ -15,6 +15,8 @@ import {
   type ShopProduct,
 } from "@/data/products";
 
+import type { InvoiceInfo } from "@/data/gst";
+
 export interface CartLine {
   productId: string;
   variantId?: string;
@@ -34,7 +36,7 @@ export interface Address {
 
 export type PaymentMethod = "cod" | "razorpay";
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
-export type OrderStatus = "pending_payment" | "placed" | "confirmed" | "packed" | "shipped" | "delivered" | "cancelled";
+export type OrderStatus = "pending_payment" | "placed" | "confirmed" | "packed" | "shipped" | "delivered" | "cancelled" | "returned";
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   pending_payment: "Awaiting payment",
@@ -44,6 +46,7 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   shipped: "Shipped",
   delivered: "Delivered",
   cancelled: "Cancelled",
+  returned: "Returned",
 };
 
 /** The happy path, in order, for progress bars */
@@ -59,6 +62,19 @@ export interface OrderItem {
   price: number;
   mrp: number;
   qty: number;
+  /** Frozen when the order is placed (or, for older orders, when the invoice is issued) */
+  sku?: string;
+  hsn?: string;
+  /** GST % included in the price */
+  gstRate?: number;
+}
+
+/** Parcel size for the courier: weight in kg, sizes in cm */
+export interface PackageInfo {
+  weight?: number;
+  length?: number;
+  width?: number;
+  height?: number;
 }
 
 export interface Order {
@@ -68,7 +84,12 @@ export interface Order {
   createdAt: number;
   customerId?: string;
   customer: { name: string; phone: string; email: string };
+  /** Delivery (shipping) address */
   address: Address;
+  /** Billing address when different from the delivery address */
+  billing?: Address;
+  /** Buyer's GSTIN for a business purchase */
+  buyerGstin?: string;
   items: OrderItem[];
   mrpTotal: number;
   subtotal: number;
@@ -86,6 +107,10 @@ export interface Order {
   status: OrderStatus;
   history: { status: OrderStatus; at: number; note?: string }[];
   tracking?: { courier: string; number: string; url: string };
+  /** Parcel weight and size, entered when packing */
+  package?: PackageInfo;
+  /** GST tax invoice, issued once the order is confirmed or paid */
+  invoice?: InvoiceInfo;
   stockDeducted: boolean;
   /** Order emails sent to the customer */
   emails?: { status: OrderStatus; at: number; ok: boolean; via: "smtp" | "outbox"; error?: string }[];
@@ -191,6 +216,9 @@ export function computeQuote(
       price,
       mrp,
       qty,
+      sku: (v?.sku || p.sku || "").trim() || undefined,
+      hsn: p.hsn || undefined,
+      gstRate: p.gstRate,
       available,
       problem: available <= 0 ? "Out of stock" : qty > available ? `Only ${available} left` : undefined,
     });
@@ -275,3 +303,23 @@ export function cleanAddress(a: Partial<Address>): Address {
 
 export const formatAddress = (a: Address) =>
   [a.line1, a.line2, a.landmark, `${a.city}, ${a.state} ${a.pincode}`].filter((x) => x && x.trim()).join(", ");
+
+/** Parcel weight/size: what was entered when packing, otherwise worked out from the products' packing details */
+export function parcelOf(
+  o: Pick<Order, "package" | "items">,
+  packs: Map<string, { packWeight?: number; packLength?: number; packWidth?: number; packHeight?: number }>
+): PackageInfo {
+  if (o.package && (o.package.weight || o.package.length)) return o.package;
+  let weight = 0;
+  let length = 0, width = 0, height = 0;
+  for (const it of o.items) {
+    const p = packs.get(it.productId);
+    if (!p) continue;
+    weight += (p.packWeight ?? 0) * it.qty;
+    length = Math.max(length, p.packLength ?? 0);
+    width = Math.max(width, p.packWidth ?? 0);
+    height += (p.packHeight ?? 0) * it.qty; // items stacked
+  }
+  const r = (n: number) => (n ? Math.round(n * 100) / 100 : undefined);
+  return { weight: r(weight), length: r(length), width: r(width), height: r(height) };
+}

@@ -5,6 +5,7 @@ import { useAdmin } from "@/components/admin/AdminContext";
 import { Field, Toggle, inputCls } from "@/components/admin/ui";
 import { formatPrice, type Settings } from "@/data/products";
 import { OrderEmailSettings, SignInSettings } from "@/components/admin/ServicesSettings";
+import SellerSettings from "@/components/admin/SellerSettings";
 
 export default function SettingsView() {
   const { content, update, razorpay } = useAdmin();
@@ -16,8 +17,10 @@ export default function SettingsView() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-aura-ink">Settings &amp; payments</h1>
-        <p className="text-sm text-aura-muted">Delivery charges, Cash on Delivery, online payments, order emails and sign-in options.</p>
+        <p className="text-sm text-aura-muted">Seller &amp; GST details, delivery charges, Cash on Delivery, online payments, order emails and sign-in options.</p>
       </div>
+
+      <SellerSettings />
 
       <section className="rounded-lg border border-black/5 bg-white p-5">
         <h2 className="mb-4 font-bold text-aura-ink">Delivery</h2>
