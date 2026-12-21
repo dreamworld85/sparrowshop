@@ -199,7 +199,17 @@ export default function OrdersView() {
 }
 
 function OrderDetail({ order: o, onClose, onSaved }: { order: Order; onClose: () => void; onSaved: (o: Order) => void }) {
-  const { notify, ask } = useAdmin();
+  const { notify, ask, content } = useAdmin();
+  // packing details come from the product as it is now in the admin
+  const packOf = (id: string) => content.products.find((p) => p.id === id);
+  const packLines = o.items.map((it) => {
+    const p = packOf(it.productId);
+    const size = p?.packLength || p?.packWidth || p?.packHeight ? `${p?.packLength ?? "–"} × ${p?.packWidth ?? "–"} × ${p?.packHeight ?? "–"} cm` : "";
+    const sku = (it.variantId && p?.variants?.find((v) => v.id === it.variantId)?.sku) || p?.sku;
+    return { weight: p?.packWeight, size, sku };
+  });
+  const weighed = o.items.filter((_, i) => packLines[i].weight);
+  const totalWeight = Math.round(o.items.reduce((t, it, i) => t + (packLines[i].weight ?? 0) * it.qty, 0) * 100) / 100;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [shipping, setShipping] = useState(false);
@@ -318,11 +328,23 @@ function OrderDetail({ order: o, onClose, onSaved }: { order: Order; onClose: ()
                   <p className="text-xs text-aura-muted">
                     {it.qty} × {formatPrice(it.price)}
                   </p>
+                  <p className="mt-1 inline-flex flex-wrap gap-x-3 rounded bg-aura-sage px-2 py-0.5 text-xs text-aura-ink">
+                    {packLines[i].sku && <span>SKU {packLines[i].sku}</span>}
+                    <span>Weight: {packLines[i].weight ? `${packLines[i].weight} kg` : "not set"}</span>
+                    <span>Size: {packLines[i].size || "not set"}</span>
+                  </p>
                 </div>
                 <p className="text-sm font-bold">{formatPrice(it.price * it.qty)}</p>
               </li>
             ))}
           </ul>
+
+          {weighed.length > 0 && (
+            <p className="-mt-2 text-sm text-aura-ink">
+              <b>Parcel weight:</b> {totalWeight} kg
+              {weighed.length < o.items.length && <span className="text-aura-muted"> (some items have no weight set)</span>}
+            </p>
+          )}
 
           <div>
             <h3 className="mb-2 text-sm font-bold text-aura-ink">History</h3>

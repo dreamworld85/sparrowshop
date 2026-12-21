@@ -493,6 +493,34 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
             </div>
           </fieldset>
 
+          <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
+            <legend className="px-1 text-sm font-semibold text-aura-ink">Packing details</legend>
+            <p className="mb-3 text-xs text-aura-muted">Only for you: shown on orders in the admin when you pack. Customers never see these.</p>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {(
+                [
+                  ["packWeight", "Weight (kg)", "e.g. 0.5", "0.01"],
+                  ["packLength", "Length (cm)", "e.g. 30", "0.1"],
+                  ["packWidth", "Width (cm)", "e.g. 20", "0.1"],
+                  ["packHeight", "Height (cm)", "e.g. 10", "0.1"],
+                ] as const
+              ).map(([key, label, ph, step]) => (
+                <Field key={key} label={label}>
+                  <input
+                    className={inputCls}
+                    type="number"
+                    min={0}
+                    step={step}
+                    inputMode="decimal"
+                    value={p[key] ?? ""}
+                    placeholder={ph}
+                    onChange={(e) => set(key, e.target.value === "" ? undefined : Number(e.target.value))}
+                  />
+                </Field>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Rating (0–5)">
               <input className={inputCls} type="number" min={0} max={5} step={0.1} value={p.rating} onChange={(e) => set("rating", Math.min(5, Math.max(0, num(e.target.value))))} />

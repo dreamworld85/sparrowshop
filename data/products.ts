@@ -86,7 +86,15 @@ export interface Product {
   codAvailable?: boolean;
   /** false = this product can't be returned */
   returnsAvailable?: boolean;
+  /** Packing details, admin only (never sent to the shop): weight in kg, size in cm */
+  packWeight?: number;
+  packLength?: number;
+  packWidth?: number;
+  packHeight?: number;
 }
+
+/** Packing fields that stay in the admin and are removed from the shop data */
+export const PACK_FIELDS = ["packWeight", "packLength", "packWidth", "packHeight"] as const;
 
 export type Marketplace = "amazon" | "flipkart" | "meesho";
 export type MarketLinks = Partial<Record<Marketplace, string>>;
@@ -534,7 +542,10 @@ export function toStorefront(c: StoreContent, inventory: Inventory): Storefront 
     .filter((p) => p.status === "live" && visibleCats.has(p.category))
     .map((p) => {
       const keys = hasVariants(p) ? p.variants.map((v) => v.id) : [p.id];
-      return { ...p, stock: Object.fromEntries(keys.map((k) => [k, Math.max(0, inventory[k] ?? 0)])) };
+      // packing details are for the admin only, so they are left out of the shop data
+      const shop: Product = { ...p };
+      for (const f of PACK_FIELDS) delete shop[f];
+      return { ...shop, stock: Object.fromEntries(keys.map((k) => [k, Math.max(0, inventory[k] ?? 0)])) };
     });
   // empty categories stay off the shop until they have products
   const used = new Set(products.map((p) => p.category));
@@ -573,6 +584,12 @@ const str = (v: unknown, max = 500) => (typeof v === "string" ? v.slice(0, max) 
 export const num = (v: unknown, min = 0, max = 10_000_000) => {
   const n = typeof v === "number" ? v : parseFloat(String(v));
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
+};
+/** An optional size / weight: empty stays undefined, otherwise up to 2 decimals */
+const optDim = (v: unknown) => {
+  if (v === undefined || v === null || v === "") return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.round(Math.min(n, 100000) * 100) / 100 : undefined;
 };
 /** An optional ₹ charge: empty / missing stays "not set" (undefined), 0 is a real "free" */
 const optFee = (v: unknown) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? undefined : Math.round(num(v, 0, 100000)));
@@ -628,6 +645,10 @@ function normalizeProduct(p: any): Product {
     shippingOutside: optFee(p?.shippingOutside),
     codAvailable: p?.codAvailable !== false,
     returnsAvailable: p?.returnsAvailable !== false,
+    packWeight: optDim(p?.packWeight),
+    packLength: optDim(p?.packLength),
+    packWidth: optDim(p?.packWidth),
+    packHeight: optDim(p?.packHeight),
   };
 }
 
