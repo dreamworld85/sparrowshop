@@ -41,7 +41,10 @@ export interface SellerInfo {
   shippingGstRate: number;
 }
 
-export const GST_RATES = [0, 3, 5, 12, 18, 28] as const;
+/** GST rates to choose from (GST 2.0, from 22 Sep 2025: 5%, 18%, 40%, plus 0% and 3% for gold/silver) */
+export const GST_RATES = [0, 3, 5, 18, 40] as const;
+/** Older rates still accepted on saved products and orders (12% and 28% before 22 Sep 2025) */
+const VALID_RATES: readonly number[] = [0, 0.25, 3, 5, 12, 18, 28, 40];
 
 export const DEFAULT_SELLER: SellerInfo = {
   legalName: "",
@@ -86,10 +89,10 @@ export function gstinProblem(gstin: string, state?: string) {
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const rate = (v: unknown, fallback: number) => {
   const n = Number(v);
-  return (GST_RATES as readonly number[]).includes(n) ? n : fallback;
+  return VALID_RATES.includes(n) ? n : fallback;
 };
 /** A product's own GST %, or undefined to use the store default */
-export const optRate = (v: unknown) => (v === "" || v === undefined || v === null ? undefined : (GST_RATES as readonly number[]).includes(Number(v)) ? Number(v) : undefined);
+export const optRate = (v: unknown) => (v === "" || v === undefined || v === null ? undefined : VALID_RATES.includes(Number(v)) ? Number(v) : undefined);
 export const cleanHsn = (v: unknown) => str(v, 8).replace(/\D/g, "").slice(0, 8);
 
 export function normalizeSeller(raw: unknown): SellerInfo {

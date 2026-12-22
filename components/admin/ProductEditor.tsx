@@ -302,7 +302,7 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 label="HSN code"
-                hint={`4–8 digits, e.g. 6204 for dresses, 3304 for skincare.${content.seller.defaultHsn ? ` Empty = ${content.seller.defaultHsn} (store default).` : ""}`}
+                hint={`4–8 digits, e.g. 6204 for women's dresses, 3304 for skincare. Find codes at services.gst.gov.in → Search HSN.${content.seller.defaultHsn ? ` Empty = ${content.seller.defaultHsn} (store default).` : ""}`}
               >
                 <input
                   className={`${inputCls} font-mono`}
@@ -313,9 +313,10 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
                   onChange={(e) => set("hsn", e.target.value.replace(/\D/g, "") || undefined)}
                 />
               </Field>
-              <Field label="GST rate" hint="Included in the price. The invoice splits it into CGST + SGST (same state) or IGST.">
+              <Field label="GST rate" hint="Included in the price. Clothing: 5% up to ₹2,500 a piece, 18% above. The invoice splits it into CGST + SGST or IGST.">
                 <select className={inputCls} value={p.gstRate ?? ""} onChange={(e) => set("gstRate", e.target.value === "" ? undefined : Number(e.target.value))}>
                   <option value="">Store default ({content.seller.defaultGstRate}%)</option>
+                  {p.gstRate !== undefined && !(GST_RATES as readonly number[]).includes(p.gstRate) && <option value={p.gstRate}>{p.gstRate}% (old rate)</option>}
                   {GST_RATES.map((r) => (
                     <option key={r} value={r}>
                       {r}%
