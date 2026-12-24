@@ -14,6 +14,7 @@ import {
   nextSku,
   formatReviews,
   isColourOption,
+  guessHex,
   slugify,
   variantId,
   type Product,
@@ -120,7 +121,7 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
       .map((x) => x.trim())
       .filter((x) => x && !o.values.some((v) => v.label.toLowerCase() === x.toLowerCase()));
     if (!labels.length) return;
-    updateOption(i, { values: [...o.values, ...labels.map((label) => ({ label, hex: isColourOption(o) ? "#cccccc" : undefined }))] });
+    updateOption(i, { values: [...o.values, ...labels.map((label) => ({ label, hex: isColourOption(o) ? guessHex(label) ?? "#cccccc" : undefined }))] });
   };
   const setVariant = (v: Variant, patch: Partial<Variant>) =>
     setP((x) => ({ ...x, variants: x.variants.map((y) => (vkey(y.values) === vkey(v.values) ? { ...y, ...patch } : y)) }));
@@ -731,7 +732,7 @@ function OptionEditor({
             <option key={n} value={n} />
           ))}
         </datalist>
-        <span className="text-xs text-aura-muted">{colour ? "Shown as colour swatches" : "Shown as buttons"}</span>
+        <span className="text-xs text-aura-muted">{colour ? "Shown as colour swatches · click a dot or type a colour code" : "Shown as buttons"}</span>
         <IconButton label="Remove option" className="ml-auto hover:text-red-600" onClick={onRemove}>
           <Trash2 className="h-4 w-4" />
         </IconButton>
@@ -740,11 +741,12 @@ function OptionEditor({
         {o.values.map((v) => (
           <span key={v.label} className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-aura-canvas py-1 pl-1.5 pr-1 text-sm">
             {colour && (
-              <label className="relative h-5 w-5 cursor-pointer overflow-hidden rounded-full ring-1 ring-black/15" style={{ background: v.hex ?? "#ccc" }} title="Pick colour">
+              <label className="relative h-6 w-6 cursor-pointer overflow-hidden rounded-full ring-1 ring-black/20" style={{ background: v.hex ?? "#ccc" }} title="Click to pick the colour">
                 <input type="color" value={v.hex ?? "#cccccc"} onChange={(e) => onHex(v.label, e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label={`Colour for ${v.label}`} />
               </label>
             )}
             <span className={colour ? "" : "pl-1"}>{v.label}</span>
+            {colour && <HexInput value={v.hex ?? "#cccccc"} label={v.label} onChange={(hex) => onHex(v.label, hex)} />}
             <button type="button" onClick={() => onRemoveValue(v.label)} aria-label={`Remove ${v.label}`} className="rounded-full p-0.5 text-aura-muted hover:bg-black/5 hover:text-red-600">
               <X className="h-3.5 w-3.5" />
             </button>
@@ -824,5 +826,39 @@ function VariantPhotoPicker({
         </Modal>
       )}
     </>
+  );
+}
+
+/** Colour code box (#RRGGBB) next to a colour; saves when the code is complete */
+function HexInput({ value, label, onChange }: { value: string; label: string; onChange: (hex: string) => void }) {
+  const [text, setText] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const shown = focused ? text : value;
+  return (
+    <input
+      value={shown}
+      onFocus={(e) => {
+        setText(value);
+        setFocused(true);
+        // select the whole code so typing replaces it
+        const el = e.currentTarget;
+        requestAnimationFrame(() => el.select());
+      }}
+      onBlur={() => setFocused(false)}
+      onChange={(e) => {
+        let t = e.target.value.trim().toLowerCase();
+        if (t && !t.startsWith("#")) t = `#${t}`;
+        t = t.slice(0, 7);
+        setText(t);
+        if (/^#[0-9a-f]{6}$/.test(t)) onChange(t);
+        else if (/^#[0-9a-f]{3}$/.test(t)) onChange(`#${[...t.slice(1)].map((c) => c + c).join("")}`);
+      }}
+      aria-label={`Colour code for ${label}`}
+      title="Colour code, e.g. #808080"
+      spellCheck={false}
+      className={`h-6 w-[74px] rounded border bg-white px-1 font-mono text-xs uppercase outline-none focus:border-aura-emerald ${
+        focused && !/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(text) ? "border-red-400" : "border-black/10"
+      }`}
+    />
   );
 }

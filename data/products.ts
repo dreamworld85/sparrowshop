@@ -34,6 +34,42 @@ export interface OptionValue {
   hex?: string;
 }
 
+/** Common colour names → swatch colour, used when a colour is added in the admin */
+const COLOUR_NAMES: Record<string, string> = {
+  black: "#111111", white: "#ffffff", "off white": "#f4f1e8", ivory: "#fffff0", cream: "#f5ecd7", beige: "#e8d8b8", sand: "#d8c3a0",
+  khaki: "#c3b091", tan: "#d2b48c", camel: "#c19a6b", brown: "#7b4a2d", chocolate: "#5a3220", coffee: "#6f4e37", rust: "#b7472a",
+  grey: "#9ca3af", gray: "#9ca3af", silver: "#c0c0c0", charcoal: "#36454f", ash: "#b2beb5", graphite: "#41424c",
+  red: "#d32f2f", maroon: "#800000", wine: "#722f37", burgundy: "#800020", cherry: "#c2185b", coral: "#ff7f50", rose: "#d98aa9",
+  pink: "#f48fb1", "baby pink": "#f4c2c2", blush: "#f4c6c6", peach: "#ffcba4", salmon: "#fa8072", magenta: "#c2185b", fuchsia: "#e040fb",
+  orange: "#f57c00", tangerine: "#fb9f5c", mustard: "#e1ad01", yellow: "#fbc02d", lemon: "#fff44f", gold: "#d4af37", golden: "#d4af37",
+  green: "#2e7d32", olive: "#708238", sage: "#9caf88", mint: "#98d8b0", emerald: "#1f7a5a", "bottle green": "#006a4e", lime: "#cddc39",
+  teal: "#008080", turquoise: "#40e0d0", aqua: "#5ce1e6", "sea green": "#2e8b57", forest: "#228b22", "forest green": "#228b22",
+  blue: "#1e63c6", navy: "#1b2a4a", "navy blue": "#1b2a4a", "royal blue": "#2b4fc9", "sky blue": "#87ceeb", "baby blue": "#a7c7e7",
+  indigo: "#3b4f8c", denim: "#3f5e8c", cobalt: "#0047ab", "powder blue": "#b0e0e6",
+  purple: "#6a1b9a", violet: "#8f5cc2", lavender: "#c4a3f7", lilac: "#c8a2c8", mauve: "#b784a7", plum: "#8e4585", orchid: "#e7a8ec",
+  copper: "#b87333", bronze: "#cd7f32", wood: "#a0703c", natural: "#e3d5b8", terracotta: "#c8643c", multicolor: "#bdbdbd", multicolour: "#bdbdbd",
+};
+
+const mix = (hex: string, to: number, amt: number) =>
+  "#" +
+  [1, 3, 5]
+    .map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - amt) + to * amt))
+    .map((n) => n.toString(16).padStart(2, "0"))
+    .join("");
+
+/** A starting swatch colour for a colour name: "Navy" → #1b2a4a, "Dark Grey" → darker grey, "#336699" → #336699 */
+export function guessHex(name: string): string | undefined {
+  const n = name.trim().toLowerCase().replace(/\s+/g, " ");
+  const code = n.match(/#[0-9a-f]{6}\b/);
+  if (code) return code[0];
+  if (COLOUR_NAMES[n]) return COLOUR_NAMES[n];
+  const m = n.match(/^(dark|deep|light|pale|pastel)\s+(.+)$/);
+  if (m && COLOUR_NAMES[m[2]]) return mix(COLOUR_NAMES[m[2]], m[1] === "dark" || m[1] === "deep" ? 0 : 255, m[1] === "dark" || m[1] === "deep" ? 0.4 : 0.45);
+  // "Sage Green", "Wine Red", "Wooden Brown": the first word that is a colour
+  for (const w of n.split(" ")) if (COLOUR_NAMES[w]) return COLOUR_NAMES[w];
+  return undefined;
+}
+
 export interface ProductOption {
   /** e.g. "Colour", "Size", "Pack" */
   name: string;
@@ -610,7 +646,12 @@ function normalizeProduct(p: any): Product {
     .map((o: any) => ({
       name: str(o?.name, 30).trim() || "Option",
       values: (Array.isArray(o?.values) ? o.values : [])
-        .map((v: any) => ({ label: str(typeof v === "string" ? v : v?.label, 40).trim(), hex: hexRe.test(str(v?.hex, 7)) ? str(v?.hex, 7) : undefined }))
+        .map((v: any) => {
+          const label = str(typeof v === "string" ? v : v?.label, 40).trim();
+          const hex = hexRe.test(str(v?.hex, 7)) ? str(v?.hex, 7) : undefined;
+          // colours saved with the old default grey get the colour their name suggests ("black" → black)
+          return { label, hex: hex && hex.toLowerCase() === "#cccccc" ? guessHex(label) ?? hex : hex };
+        })
         .filter((v: OptionValue, i: number, a: OptionValue[]) => v.label && a.findIndex((x) => x.label === v.label) === i)
         .slice(0, 20),
     }))
