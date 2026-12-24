@@ -315,8 +315,9 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
                               on ? "border-aura-emerald" : "border-transparent hover:border-black/20"
                             }`}
                           >
-                            <span className={`h-8 w-8 rounded-full ring-1 ring-black/10 ${ok ? "" : "opacity-40"}`} style={{ background: v.hex ?? "#ddd" }} />
-                            {!ok && <span className="absolute h-0.5 w-9 rotate-45 bg-aura-ink/50" />}
+                            <span className="h-8 w-8 rounded-full ring-1 ring-black/10" style={{ background: v.hex ?? "#ddd" }} />
+                            {/* sold out: keep the true colour, just strike it through */}
+                            {!ok && <span className="absolute h-[3px] w-9 rotate-45 rounded-full bg-white ring-1 ring-red-500/80" />}
                           </button>
                         ) : (
                           <button
