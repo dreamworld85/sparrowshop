@@ -218,7 +218,10 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
                 <ImageDrop
                   key={`${g}-${i}`}
                   value={g}
-                  onChange={(v) => set("gallery", v ? p.gallery.map((x, n) => (n === i ? v : x)) : p.gallery.filter((_, n) => n !== i))}
+                  onChange={(v) =>
+                    setP((x) => ({ ...x, gallery: v ? x.gallery.map((g2, n) => (n === i ? v : g2)) : x.gallery.filter((_, n) => n !== i) }))
+                  }
+                  label={`photo ${i + 2}`}
                   category={p.category}
                   compact
                   className="aspect-square"

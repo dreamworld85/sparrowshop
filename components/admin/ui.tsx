@@ -355,7 +355,30 @@ export function ImageDrop({
             </div>
           </div>
         )}
-        {value && !busy && (
+        {value && !busy && compact && (
+          // small boxes: two round icon buttons in the corner, always visible
+          <div className="absolute right-1 top-1 flex gap-1">
+            <button
+              type="button"
+              onClick={() => input.current?.click()}
+              aria-label={`Replace ${label}`}
+              title="Replace photo"
+              className="grid h-6 w-6 place-items-center rounded-full bg-white/95 text-aura-ink shadow ring-1 ring-black/10 hover:bg-white hover:text-aura-emerald"
+            >
+              <ImagePlus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange("")}
+              aria-label={`Remove ${label}`}
+              title="Remove photo"
+              className="grid h-6 w-6 place-items-center rounded-full bg-white/95 text-red-600 shadow ring-1 ring-black/10 hover:bg-white"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+        {value && !busy && !compact && (
           <div className="absolute inset-x-0 bottom-0 flex justify-center gap-1 bg-gradient-to-t from-black/50 to-transparent p-2 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
             <button
               type="button"
