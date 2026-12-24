@@ -254,6 +254,8 @@ export function ImageDrop({
   className = "aspect-square",
   compact = false,
   label = "Image",
+  maxFiles = 1,
+  onMany,
 }: {
   value: string;
   onChange: (url: string) => void;
@@ -262,24 +264,51 @@ export function ImageDrop({
   className?: string;
   compact?: boolean;
   label?: string;
+  /** More than 1 (with onMany) lets an empty box take several photos at once from the gallery */
+  maxFiles?: number;
+  /** Called once with every uploaded photo when several are picked */
+  onMany?: (urls: string[]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [picking, setPicking] = useState(false);
+  const many = !value && maxFiles > 1 && !!onMany;
 
-  const handle = async (file?: File | null) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return setError("That file isn't an image.");
+  const handle = async (list?: FileList | File[] | null) => {
+    const all = [...(list ?? [])];
+    if (!all.length) return;
+    const images = all.filter((f) => f.type.startsWith("image/"));
+    if (!images.length) return setError(all.length > 1 ? "Those files aren't images." : "That file isn't an image.");
+    const take = many ? images.slice(0, maxFiles) : images.slice(0, 1);
+    const notes = [
+      images.length < all.length ? `${all.length - images.length} file(s) skipped (not images).` : "",
+      many && images.length > maxFiles ? `Only ${maxFiles} more photo${maxFiles === 1 ? "" : "s"} fit, so the rest were skipped.` : "",
+    ].filter(Boolean);
     setError("");
     setBusy(true);
+    const urls: string[] = [];
+    const failed: string[] = [];
     try {
-      onChange(await uploadImage(file));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed.");
+      // one at a time, so a slow connection doesn't time out and the order stays as picked
+      for (let i = 0; i < take.length; i++) {
+        if (take.length > 1) setProgress(`${i + 1}/${take.length}`);
+        try {
+          urls.push(await uploadImage(take[i]));
+        } catch (e) {
+          failed.push(`${take[i].name}: ${e instanceof Error ? e.message : "upload failed"}`);
+        }
+      }
+      if (urls.length) {
+        if (many && onMany) onMany(urls);
+        else onChange(urls[0]);
+      }
+      setError([...notes, ...failed].join(" "));
     } finally {
       setBusy(false);
+      setProgress("");
     }
   };
 
@@ -294,7 +323,7 @@ export function ImageDrop({
         onDrop={(e) => {
           e.preventDefault();
           setOver(false);
-          handle(e.dataTransfer.files?.[0]);
+          handle(e.dataTransfer.files);
         }}
         className={`group relative overflow-hidden rounded-lg border-2 border-dashed transition ${
           over ? "border-aura-terracotta bg-aura-peach/40" : value ? "border-transparent" : "border-black/15 bg-aura-canvas"
@@ -309,17 +338,21 @@ export function ImageDrop({
             className="flex h-full w-full flex-col items-center justify-center gap-1 p-3 text-center text-aura-muted hover:text-aura-emerald"
           >
             <ImagePlus className={compact ? "h-5 w-5" : "h-7 w-7"} />
+            {compact && many && <span className="text-[10px] font-semibold leading-tight">Add photos</span>}
             {!compact && (
               <>
-                <span className="text-sm font-semibold">Drop an image or click</span>
-                <span className="text-xs">JPG, PNG, WebP · big photos are resized</span>
+                <span className="text-sm font-semibold">{many ? "Drop photos or click" : "Drop an image or click"}</span>
+                <span className="text-xs">{many ? "Select several at once · " : ""}JPG, PNG, WebP · big photos are resized</span>
               </>
             )}
           </button>
         )}
         {busy && (
           <div className="absolute inset-0 grid place-items-center bg-white/70">
-            <LoaderCircle className="h-6 w-6 animate-spin text-aura-emerald" />
+            <div className="flex flex-col items-center gap-1">
+              <LoaderCircle className="h-6 w-6 animate-spin text-aura-emerald" />
+              {progress && <span className="text-[11px] font-semibold text-aura-ink">{progress}</span>}
+            </div>
           </div>
         )}
         {value && !busy && (
@@ -345,9 +378,10 @@ export function ImageDrop({
           ref={input}
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+          multiple={many}
           className="hidden"
           onChange={(e) => {
-            handle(e.target.files?.[0]);
+            handle(e.target.files);
             e.target.value = "";
           }}
         />

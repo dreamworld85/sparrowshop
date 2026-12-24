@@ -186,7 +186,6 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
   const previewMrp = previewVariant ? previewVariant.mrp : p.mrp;
   const pct = discountPercent({ price: previewPrice || 0, mrp: previewMrp || 0 });
   const totalStock = usesVariants ? p.variants.reduce((a, v) => a + (stock[vkey(v.values)] ?? 0), 0) : stock[""] ?? 0;
-  const productImages = [p.image, ...p.gallery].filter(Boolean);
 
   return (
     <Modal
@@ -226,10 +225,19 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
                 />
               ))}
               {p.gallery.length < 8 && (
-                <ImageDrop value="" onChange={(v) => v && set("gallery", [...p.gallery, v])} category={p.category} compact className="aspect-square" label="Add photo" />
+                <ImageDrop
+                  value=""
+                  onChange={(v) => v && setP((x) => ({ ...x, gallery: [...x.gallery, v].slice(0, 8) }))}
+                  onMany={(urls) => setP((x) => ({ ...x, gallery: [...x.gallery, ...urls].slice(0, 8) }))}
+                  maxFiles={8 - p.gallery.length}
+                  category={p.category}
+                  compact
+                  className="aspect-square"
+                  label="Add photos"
+                />
               )}
             </div>
-            <p className="mt-1 text-xs text-aura-muted">Shown in the swipeable gallery on the product page.</p>
+            <p className="mt-1 text-xs text-aura-muted">Click + to pick several photos at once (or drop them). Shown in the swipeable gallery on the product page.</p>
           </div>
 
           <div>
@@ -431,14 +439,14 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
                               <input className={smallInput} value={v.sku ?? ""} onChange={(e) => setVariant(v, { sku: e.target.value })} aria-label="SKU" maxLength={60} />
                             </td>
                             <td className="px-2 py-1.5">
-                              <select className={smallInput} value={v.image ?? ""} onChange={(e) => setVariant(v, { image: e.target.value })} aria-label="Photo for this variant">
-                                <option value="">Main photo</option>
-                                {productImages.map((src, n) => (
-                                  <option key={src + n} value={src}>
-                                    {n === 0 ? "Main photo" : `Photo ${n + 1}`}
-                                  </option>
-                                ))}
-                              </select>
+                              <VariantPhotoPicker
+                                value={v.image ?? ""}
+                                main={p.image}
+                                gallery={p.gallery}
+                                category={p.category}
+                                label={v.values.join(" / ") || "this option"}
+                                onChange={(src) => setVariant(v, { image: src })}
+                              />
                             </td>
                           </tr>
                         );
@@ -750,5 +758,68 @@ function OptionEditor({
         />
       </div>
     </div>
+  );
+}
+
+/**
+ * Photo for one colour / size: shows the chosen photo as a thumbnail and opens a
+ * grid of the product's photos to pick from. Empty value = the main photo.
+ */
+function VariantPhotoPicker({
+  value,
+  main,
+  gallery,
+  category,
+  label,
+  onChange,
+}: {
+  value: string;
+  main: string;
+  gallery: string[];
+  category: string;
+  label: string;
+  onChange: (src: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  // the main photo is "" (default); gallery photos are stored by address
+  const options = [{ src: "", show: main, name: "Main photo" }, ...gallery.filter((g) => g && g !== main).map((g, i) => ({ src: g, show: g, name: `Photo ${i + 2}` }))];
+  const current = options.find((o) => o.src === value) ?? (value ? { src: value, show: value, name: "Photo" } : options[0]);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex w-[150px] items-center gap-2 rounded-md border border-black/15 bg-white p-1 pr-2 text-left text-sm hover:border-aura-emerald"
+        aria-label={`Photo for ${label}: ${current.name}. Change`}
+      >
+        <span className="h-9 w-9 shrink-0 overflow-hidden rounded bg-aura-canvas">
+          {current.show ? <SmartImage src={current.show} alt="" category={category} className="h-full w-full" /> : null}
+        </span>
+        <span className="min-w-0 flex-1 truncate">{current.name}</span>
+      </button>
+      {open && (
+        <Modal title={`Photo for ${label}`} onClose={() => setOpen(false)}>
+          {options.length < 2 && <p className="mb-3 text-sm text-aura-muted">Add more photos under “More photos” to give each colour its own picture.</p>}
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+            {options.map((o) => (
+              <button
+                key={o.src || "main"}
+                type="button"
+                onClick={() => {
+                  onChange(o.src);
+                  setOpen(false);
+                }}
+                className={`overflow-hidden rounded-lg border-2 text-left transition hover:border-aura-terracotta ${
+                  o.src === current.src ? "border-aura-emerald ring-2 ring-aura-emerald/30" : "border-black/10"
+                }`}
+              >
+                <span className="block aspect-square bg-aura-canvas">{o.show ? <SmartImage src={o.show} alt={o.name} category={category} className="h-full w-full" /> : null}</span>
+                <span className="block px-2 py-1 text-xs font-semibold text-aura-ink">{o.name}</span>
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
