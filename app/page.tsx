@@ -21,6 +21,7 @@ export default async function Home() {
       <main className="mx-auto max-w-[1320px] space-y-10 px-4 pb-4 sm:space-y-12 lg:px-6">
         <CategoryStrip />
         <HeroBanners banners={sf.banners.hero} />
+        <ProductGrid id="new-arrivals" title={sf.labels.newArrivals} products={sf.newArrivals} href="/products?sort=new" />
         <ProductGrid id="best-sellers" title={sf.labels.bestSellers} products={sf.bestSellers} href="/products?sort=popular" />
         <PromoBanners variant="mini" banners={sf.banners.mini} />
         <ProductGrid id="best-deals" title={sf.labels.bestDeals} products={sf.bestDeals} href="/products?sort=discount" />

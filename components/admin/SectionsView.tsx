@@ -9,8 +9,9 @@ import { DEFAULT_LABELS, SECTION_LIMITS, formatPrice, hiddenCategoryIds, type Se
 type ListKey = Exclude<keyof Sections, "featuredSpotlight">;
 
 const LABEL_FIELDS: [keyof SectionLabels, string, string][] = [
-  ["bestSellers", "Best Sellers section", "Homepage, first product grid"],
-  ["bestDeals", "Best Deals section", "Homepage, second product grid"],
+  ["bestSellers", "Best Sellers section", "Homepage, product grid"],
+  ["newArrivals", "New Arrivals section", "Homepage, newest products (filled in automatically)"],
+  ["bestDeals", "Best Deals section", "Homepage, product grid"],
   ["featured", "Featured section", "Spotlight area"],
   ["exclusive", "Exclusive banners", "Bottom banner row"],
   ["navDeals", "Deals link", "Under the search bar"],

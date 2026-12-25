@@ -245,6 +245,7 @@ export interface StoreContent {
 export interface SectionLabels {
   bestSellers: string;
   bestDeals: string;
+  newArrivals: string;
   featured: string;
   exclusive: string;
   /** Links under the search bar */
@@ -255,6 +256,7 @@ export interface SectionLabels {
 export const DEFAULT_LABELS: SectionLabels = {
   bestSellers: "Best Sellers",
   bestDeals: "Best Deals",
+  newArrivals: "New Arrivals",
   featured: "Featured Products",
   exclusive: "Exclusive",
   navDeals: "Today's Deals",
@@ -283,6 +285,8 @@ export interface Storefront {
   products: ShopProduct[];
   bestSellers: ShopProduct[];
   bestDeals: ShopProduct[];
+  /** newest live products, filled in automatically */
+  newArrivals: ShopProduct[];
   featured: { left: ShopProduct[]; spotlight?: ShopProduct; right: ShopProduct[] };
   banners: Record<BannerGroup, Banner[]>;
   settings: Settings;
@@ -604,6 +608,12 @@ export function toStorefront(c: StoreContent, inventory: Inventory): Storefront 
     products,
     bestSellers: pick(c.sections.bestSellers).slice(0, SECTION_LIMITS.bestSellers),
     bestDeals: pick(c.sections.bestDeals).slice(0, SECTION_LIMITS.bestDeals),
+    // newest first; products without a date keep their list order (new products are added at the top)
+    newArrivals: products
+      .map((p, i) => ({ p, i }))
+      .sort((a, b) => (b.p.createdAt ?? 0) - (a.p.createdAt ?? 0) || a.i - b.i)
+      .slice(0, 10)
+      .map((x) => x.p),
     featured: {
       left: pick(c.sections.featuredLeft).slice(0, SECTION_LIMITS.featuredLeft),
       spotlight: productById.get(c.sections.featuredSpotlight),
