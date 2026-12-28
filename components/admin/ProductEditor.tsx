@@ -922,6 +922,11 @@ function HtmlBlockField({ value, onChange }: { value: string; onChange: (v: stri
           placeholder={'<div style="text-align:center;padding:24px">\n  <h2>Why you\'ll love it</h2>\n  <img src="https://…/banner.jpg" alt="">\n</div>'}
         />
       )}
+      {htmlProblem(value) && (
+        <p className="mt-2 rounded-md bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+          {htmlProblem(value)} Copy the whole template again (Ctrl+A, then Ctrl+C in the file) and paste it here.
+        </p>
+      )}
       <p className="mt-1 text-right text-[11px] text-aura-muted">{value.length.toLocaleString("en-IN")} / 40,000</p>
     </fieldset>
   );
@@ -958,4 +963,15 @@ function ProductTestimonials({ list, setList, everywhere }: { list: Testimonial[
       </Button>
     </fieldset>
   );
+}
+
+/** A pasted template that was cut off part-way shows nothing, so point it out */
+function htmlProblem(html: string): string {
+  if (!html.trim()) return "";
+  const count = (re: RegExp) => (html.match(re) ?? []).length;
+  if (count(/<style\b/gi) > count(/<\/style>/gi)) return "This HTML looks cut off: a <style> section isn't closed, so nothing will show.";
+  if (count(/<!--/g) > count(/-->/g)) return "This HTML looks cut off: a comment (<!-- … -->) isn't closed, so part of it won't show.";
+  const opened = count(/<(div|section)\b/gi), closed = count(/<\/(div|section)>/gi);
+  if (opened > closed + 1) return `This HTML looks cut off: ${opened - closed} section${opened - closed > 1 ? "s aren't" : " isn't"} closed.`;
+  return "";
 }
