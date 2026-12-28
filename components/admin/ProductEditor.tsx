@@ -8,6 +8,7 @@ import { clone, uniqueId, useAdmin } from "@/components/admin/AdminContext";
 import { Button, Field, IconButton, ImageDrop, Modal, Toggle, inputCls } from "@/components/admin/ui";
 import CategoryPicker from "@/components/admin/CategoryPicker";
 import CustomHtml from "@/components/shop/CustomHtml";
+import TestimonialForm, { newTestimonial } from "@/components/admin/TestimonialForm";
 import {
   buildVariants,
   discountPercent,
@@ -21,6 +22,7 @@ import {
   type Product,
   type ProductOption,
   type Sections,
+  type Testimonial,
   type Variant, MARKETPLACES, cleanMarketLink, type Marketplace } from "@/data/products";
 
 type FeaturedSlot = "none" | "left" | "spotlight" | "right";
@@ -72,6 +74,8 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
   const [featured, setFeatured] = useState<FeaturedSlot>(() =>
     isNew ? "none" : s.featuredSpotlight === id ? "spotlight" : s.featuredLeft.includes(id) ? "left" : s.featuredRight.includes(id) ? "right" : "none"
   );
+  /** this product's own testimonials, saved together with the product */
+  const [testimonials, setTestimonials] = useState<Testimonial[]>(() => (isNew ? [] : clone(content.testimonials.filter((t) => t.product === id))));
   const [tried, setTried] = useState(false);
   const [newHighlight, setNewHighlight] = useState("");
   const [bulk, setBulk] = useState({ price: "", mrp: "", stock: "" });
@@ -158,6 +162,11 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
       highlights: p.highlights.filter((h) => h.trim()),
     };
     update((d) => {
+      // this product's testimonials: the editor's list replaces the saved one, keeping its place in the order
+      const mine = testimonials.map((t) => ({ ...t, product: finalId }));
+      const at = d.testimonials.findIndex((t) => t.product === id);
+      const rest = d.testimonials.filter((t) => isNew || t.product !== id);
+      d.testimonials = at < 0 || isNew ? [...mine, ...rest] : [...rest.slice(0, at), ...mine, ...rest.slice(at)];
       if (isNew) d.products.unshift(record);
       else d.products[d.products.findIndex((x) => x.id === id)] = record;
       const sec: Sections = d.sections;
@@ -622,6 +631,12 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
 
           <HtmlBlockField value={p.customHtml ?? ""} onChange={(v) => setP((x) => ({ ...x, customHtml: v }))} />
 
+          <ProductTestimonials
+            list={testimonials}
+            setList={setTestimonials}
+            everywhere={content.testimonials.filter((t) => !t.product && t.active).length}
+          />
+
           <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
             <legend className="px-1 text-sm font-semibold text-aura-ink">Also sold on</legend>
             <p className="mb-3 text-xs text-aura-muted">Paste this product&rsquo;s link on other sites. Each link adds a “Buy on …” button on the product page; leave empty to hide it.</p>
@@ -908,6 +923,39 @@ function HtmlBlockField({ value, onChange }: { value: string; onChange: (v: stri
         />
       )}
       <p className="mt-1 text-right text-[11px] text-aura-muted">{value.length.toLocaleString("en-IN")} / 40,000</p>
+    </fieldset>
+  );
+}
+
+/** Testimonials that show only on this product's page */
+function ProductTestimonials({ list, setList, everywhere }: { list: Testimonial[]; setList: (fn: (l: Testimonial[]) => Testimonial[]) => void; everywhere: number }) {
+  const patch = (i: number, p: Partial<Testimonial>) => setList((l) => l.map((t, n) => (n === i ? { ...t, ...p } : t)));
+  return (
+    <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
+      <legend className="px-1 text-sm font-semibold text-aura-ink">Testimonials for this product</legend>
+      <p className="mb-3 text-xs text-aura-muted">
+        Shown above the footer on this product&rsquo;s page{everywhere ? `, together with ${everywhere} testimonial${everywhere > 1 ? "s" : ""} set to show on every product (Admin → Testimonials)` : ""}. Use real customers&rsquo; words, with their permission.
+      </p>
+      <div className="space-y-3">
+        {list.map((t, i) => (
+          <div key={t.id} className="rounded-lg border border-black/10">
+            <div className="flex items-center gap-2 border-b border-aura-line px-3 py-2">
+              <span className="truncate text-sm font-semibold text-aura-ink">{t.name || `Testimonial ${i + 1}`}</span>
+              <span className="ml-auto" />
+              <Toggle label="Testimonial visible" checked={t.active} onChange={(v) => patch(i, { active: v })} onLabel="Shown" offLabel="Hidden" />
+              <IconButton label="Remove testimonial" onClick={() => setList((l) => l.filter((_, n) => n !== i))} className="hover:text-red-600">
+                <Trash2 className="h-4 w-4" />
+              </IconButton>
+            </div>
+            <div className="p-3">
+              <TestimonialForm t={t} onChange={(p) => patch(i, p)} showProduct={false} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <Button variant="outline" className="mt-3" onClick={() => setList((l) => [...l, newTestimonial()])} disabled={list.length >= 30}>
+        <Plus className="h-4 w-4" /> Add testimonial
+      </Button>
     </fieldset>
   );
 }
