@@ -522,11 +522,11 @@ export default function ProductDetail({ product: p, initialVariant, customHtml =
         </section>
       )}
       <Shelf title="You may also like" items={alsoLike} href="/products?sort=popular" />
-      <Shelf title="Recently viewed" items={recentlyViewed} />
       <Testimonials
         title={storefront.labels.testimonials}
         items={storefront.testimonials.filter((t) => !t.product || t.product === p.id)}
       />
+      <Shelf title="Recently viewed" items={recentlyViewed} />
 
       {/* mobile sticky buttons */}
       <div className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 gap-2 border-t border-aura-line bg-white p-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] sm:hidden">
