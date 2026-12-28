@@ -1,11 +1,11 @@
 "use client";
 
 import { GST_RATES } from "@/data/gst";
-import { useMemo, useState, type KeyboardEvent } from "react";
-import { Plus, Star, Trash2, X } from "lucide-react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Check, Copy, ImagePlus, LoaderCircle, Plus, Star, Trash2, X } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import { clone, uniqueId, useAdmin } from "@/components/admin/AdminContext";
-import { Button, Field, IconButton, ImageDrop, Modal, Toggle, inputCls } from "@/components/admin/ui";
+import { Button, Field, IconButton, ImageDrop, Modal, Toggle, inputCls, uploadImage } from "@/components/admin/ui";
 import CategoryPicker from "@/components/admin/CategoryPicker";
 import CustomHtml from "@/components/shop/CustomHtml";
 import TestimonialForm, { newTestimonial } from "@/components/admin/TestimonialForm";
@@ -884,6 +884,64 @@ function HexInput({ value, label, onChange }: { value: string; label: string; on
 /** Custom HTML block shown above "You may also like" on the product page */
 function HtmlBlockField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [preview, setPreview] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [uploaded, setUploaded] = useState<string[]>([]);
+  const [copied, setCopied] = useState("");
+  const [gallery, setGallery] = useState(false);
+  const { library } = useAdmin();
+  const full = (src: string) => (/^https?:/.test(src) ? src : new URL(src, window.location.origin).href);
+  /** puts one picture's link in the HTML: the next PHOTO_LINK, or at the cursor */
+  const insertLink = (link: string) => {
+    if (value.includes("PHOTO_LINK")) return onChange(value.replace("PHOTO_LINK", link));
+    const at = box.current?.selectionStart ?? value.length;
+    const tag = `<img src="${link}" alt="">`;
+    onChange(value.slice(0, at) + tag + value.slice(at));
+    requestAnimationFrame(() => box.current?.setSelectionRange(at + tag.length, at + tag.length));
+  };
+
+  /** Stores pictures for the template (not as product photos) and puts their links in the HTML */
+  const insertImages = async (files: File[]) => {
+    if (!files.length) return;
+    setError("");
+    let html = value;
+    let cursor = box.current?.selectionStart ?? html.length;
+    const links: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      setBusy(`Uploading ${i + 1} of ${files.length}…`);
+      try {
+        const link = new URL(await uploadImage(files[i]), window.location.origin).href;
+        links.push(link);
+        if (html.includes("PHOTO_LINK")) {
+          // templates with PHOTO_LINK placeholders get filled in, in order
+          html = html.replace("PHOTO_LINK", link);
+        } else {
+          const tag = `<img src="${link}" alt="">`;
+          html = html.slice(0, cursor) + tag + html.slice(cursor);
+          cursor += tag.length;
+        }
+      } catch (e) {
+        setError(`${files[i].name}: ${e instanceof Error ? e.message : "upload failed"}`);
+      }
+    }
+    setBusy("");
+    if (links.length) {
+      onChange(html);
+      setUploaded((u) => [...links, ...u]);
+    }
+  };
+  const copy = async (link: string) => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(link);
+      setTimeout(() => setCopied(""), 1500);
+    } catch {
+      setError("Couldn’t copy. Select the link and press Ctrl+C.");
+    }
+  };
+
   return (
     <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
       <legend className="px-1 text-sm font-semibold text-aura-ink">Custom HTML block</legend>
@@ -904,6 +962,82 @@ function HtmlBlockField({ value, onChange }: { value: string; onChange: (v: stri
           </button>
         ))}
       </div>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <Button variant="outline" type="button" onClick={() => picker.current?.click()} disabled={!!busy}>
+          {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />} {busy || "Insert image"}
+        </Button>
+        {library.length > 0 && (
+          <Button variant="outline" type="button" onClick={() => setGallery(true)}>
+            <Copy className="h-4 w-4" /> Gallery links
+          </Button>
+        )}
+        <span className="text-xs text-aura-muted">
+          {value.includes("PHOTO_LINK") ? "Fills the next PHOTO_LINK in the template." : "Adds the picture where the cursor is in the HTML."} It isn&rsquo;t added to the product&rsquo;s photos.
+        </span>
+        <input
+          ref={picker}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+          multiple
+          hidden
+          onChange={(e) => {
+            // copy the list first: clearing the picker empties it
+            insertImages(Array.from(e.target.files ?? []));
+            e.target.value = "";
+          }}
+        />
+      </div>
+      {error && <p className="mb-2 rounded-md bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{error}</p>}
+      {gallery && (
+        <Modal title="Pictures in your store" onClose={() => setGallery(false)} wide>
+          <p className="mb-3 text-sm text-aura-muted">
+            Copy a picture&rsquo;s link to paste into your HTML, or click <b>Insert</b> to add it {value.includes("PHOTO_LINK") ? "in place of the next PHOTO_LINK" : "where your cursor was"}. You can insert several.
+          </p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {library.map((src) => {
+              const link = full(src);
+              return (
+                <div key={src} className="overflow-hidden rounded-lg border border-aura-line bg-white">
+                  <SmartImage src={src} alt="" category="more" className="aspect-square w-full" />
+                  <div className="flex gap-1 p-1.5">
+                    <button
+                      type="button"
+                      onClick={() => copy(link)}
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold text-aura-ink ring-1 ring-aura-line hover:text-aura-emerald"
+                    >
+                      {copied === link ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied === link ? "Copied" : "Copy link"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        insertLink(link);
+                        setCopied(`in:${link}`);
+                        setTimeout(() => setCopied(""), 1200);
+                      }}
+                      className="inline-flex items-center justify-center gap-1 rounded-md bg-aura-emerald px-2 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      {copied === `in:${link}` ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />} Insert
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Modal>
+      )}
+      {uploaded.length > 0 && (
+        <ul className="mb-2 space-y-1.5 rounded-lg bg-aura-canvas p-2">
+          {uploaded.map((link) => (
+            <li key={link} className="flex items-center gap-2 text-xs">
+              <SmartImage src={link} alt="" category="more" className="h-8 w-8 shrink-0 rounded" />
+              <span className="min-w-0 flex-1 truncate font-mono text-aura-muted">{link}</span>
+              <button type="button" onClick={() => copy(link)} className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white px-2 py-1 font-semibold text-aura-ink ring-1 ring-aura-line hover:text-aura-emerald">
+                {copied === link ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied === link ? "Copied" : "Copy link"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {preview ? (
         value.trim() ? (
           <div className="max-h-[480px] overflow-auto rounded-lg border border-aura-line bg-white">
@@ -914,6 +1048,7 @@ function HtmlBlockField({ value, onChange }: { value: string; onChange: (v: stri
         )
       ) : (
         <textarea
+          ref={box}
           className={`${inputCls} h-56 resize-y py-2.5 font-mono text-[13px] leading-5`}
           value={value}
           onChange={(e) => onChange(e.target.value)}

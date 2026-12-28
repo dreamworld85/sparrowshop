@@ -230,7 +230,13 @@ export default function AdminApp({
 
   const library = useMemo(() => {
     const all = [
-      ...content.products.map((p) => p.image),
+      ...content.products.flatMap((p) => [
+        p.image,
+        ...p.gallery,
+        ...p.variants.map((v) => v.image ?? ""),
+        // pictures used in HTML templates
+        ...[...(p.customHtml ?? "").matchAll(/src="([^"]+)"/g)].map((m) => m[1]).filter((u) => /^(https?:|\/)/.test(u)),
+      ]),
       ...content.categories.map((c) => c.image),
       ...Object.values(content.banners).flatMap((g) => g.flatMap((b) => b.images)),
       ...content.testimonials.flatMap((t) => [t.photo, ...t.images]),
