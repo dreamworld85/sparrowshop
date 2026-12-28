@@ -132,6 +132,26 @@ export interface Product {
   packLength?: number;
   packWidth?: number;
   packHeight?: number;
+  /** Your own HTML block shown above "You may also like" (scripts don't run) */
+  customHtml?: string;
+}
+
+/** A customer testimonial (Admin → Testimonials), shown above the footer on product pages */
+export interface Testimonial {
+  id: string;
+  name: string;
+  /** Customer photo */
+  photo: string;
+  /** City or a short line under the name, e.g. "Kochi" */
+  place: string;
+  text: string;
+  /** 1–5 stars, 0 = no stars shown */
+  rating: number;
+  /** Photos the customer shared (up to 4) */
+  images: string[];
+  /** "" = shown on every product page, or one product's id */
+  product: string;
+  active: boolean;
 }
 
 /** Packing fields that stay in the admin and are removed from the shop data */
@@ -240,12 +260,15 @@ export interface StoreContent {
   labels: SectionLabels;
   /** Business details for GST invoices and shipping labels (admin only, not sent to the shop) */
   seller: SellerInfo;
+  /** Customer testimonials for the product pages */
+  testimonials: Testimonial[];
 }
 
 export interface SectionLabels {
   bestSellers: string;
   bestDeals: string;
   newArrivals: string;
+  testimonials: string;
   featured: string;
   exclusive: string;
   /** Links under the search bar */
@@ -257,6 +280,7 @@ export const DEFAULT_LABELS: SectionLabels = {
   bestSellers: "Best Sellers",
   bestDeals: "Best Deals",
   newArrivals: "New Arrivals",
+  testimonials: "What our customers say",
   featured: "Featured Products",
   exclusive: "Exclusive",
   navDeals: "Today's Deals",
@@ -293,6 +317,8 @@ export interface Storefront {
   appearance: Appearance;
   labels: SectionLabels;
   offers: Pick<Coupon, "code" | "description">[];
+  /** Shown testimonials only */
+  testimonials: Testimonial[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -592,6 +618,8 @@ export function toStorefront(c: StoreContent, inventory: Inventory): Storefront 
       // packing details are for the admin only, so they are left out of the shop data
       const shop: Product = { ...p };
       for (const f of PACK_FIELDS) delete shop[f];
+      // the custom HTML block is sent only with its own product page
+      delete shop.customHtml;
       return { ...shop, stock: Object.fromEntries(keys.map((k) => [k, Math.max(0, inventory[k] ?? 0)])) };
     });
   // empty categories stay off the shop until they have products
@@ -626,6 +654,7 @@ export function toStorefront(c: StoreContent, inventory: Inventory): Storefront 
     offers: c.coupons
       .filter((x) => x.active && x.public && (!x.expiresOn || x.expiresOn >= today))
       .map(({ code, description }) => ({ code, description })),
+    testimonials: c.testimonials.filter((t) => t.active && (t.text.trim() || t.images.length)),
   };
 }
 
@@ -709,6 +738,7 @@ function normalizeProduct(p: any): Product {
     packLength: optDim(p?.packLength),
     packWidth: optDim(p?.packWidth),
     packHeight: optDim(p?.packHeight),
+    customHtml: str(p?.customHtml, 40000).trim() || undefined,
   };
 }
 
@@ -804,7 +834,26 @@ export function normalizeContent(raw: unknown): StoreContent {
     pages: normalizePages(r.pages),
     labels: normalizeLabels(r.labels),
     seller: normalizeSeller(r.seller),
+    testimonials: normalizeTestimonials(r.testimonials, new Set(products.map((p) => p.id))),
   };
+}
+
+function normalizeTestimonials(raw: unknown, productIds: Set<string>): Testimonial[] {
+  return (Array.isArray(raw) ? raw : [])
+    .slice(0, 100)
+    .map((t: any) => ({
+      id: str(t?.id, 60) || `t-${Math.random().toString(36).slice(2, 8)}`,
+      name: str(t?.name, 60),
+      photo: str(t?.photo, 1000),
+      place: str(t?.place, 60),
+      text: str(t?.text, 1200),
+      rating: Math.round(num(t?.rating, 0, 5)),
+      images: ids(t?.images).filter(Boolean).slice(0, 4),
+      // a deleted product's testimonial goes back to showing everywhere
+      product: productIds.has(str(t?.product, 60)) ? str(t?.product, 60) : "",
+      active: t?.active !== false,
+    }))
+    .filter((t: Testimonial, i: number, a: Testimonial[]) => a.findIndex((x) => x.id === t.id) === i);
 }
 
 export function normalizeInventory(raw: unknown): Inventory {

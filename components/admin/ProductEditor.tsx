@@ -7,6 +7,7 @@ import SmartImage from "@/components/SmartImage";
 import { clone, uniqueId, useAdmin } from "@/components/admin/AdminContext";
 import { Button, Field, IconButton, ImageDrop, Modal, Toggle, inputCls } from "@/components/admin/ui";
 import CategoryPicker from "@/components/admin/CategoryPicker";
+import CustomHtml from "@/components/shop/CustomHtml";
 import {
   buildVariants,
   discountPercent,
@@ -619,6 +620,8 @@ export default function ProductEditor({ id, onClose }: { id: string; onClose: ()
             />
           </Field>
 
+          <HtmlBlockField value={p.customHtml ?? ""} onChange={(v) => setP((x) => ({ ...x, customHtml: v }))} />
+
           <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
             <legend className="px-1 text-sm font-semibold text-aura-ink">Also sold on</legend>
             <p className="mb-3 text-xs text-aura-muted">Paste this product&rsquo;s link on other sites. Each link adds a “Buy on …” button on the product page; leave empty to hide it.</p>
@@ -860,5 +863,51 @@ function HexInput({ value, label, onChange }: { value: string; label: string; on
         focused && !/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(text) ? "border-red-400" : "border-black/10"
       }`}
     />
+  );
+}
+
+/** Custom HTML block shown above "You may also like" on the product page */
+function HtmlBlockField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [preview, setPreview] = useState(false);
+  return (
+    <fieldset className="min-w-0 rounded-lg border border-aura-line p-4">
+      <legend className="px-1 text-sm font-semibold text-aura-ink">Custom HTML block</legend>
+      <p className="mb-3 text-xs text-aura-muted">
+        Paste an HTML template (with its &lt;style&gt;) to show above “You may also like” on this product&rsquo;s page. Use full image links (https://…). Scripts don&rsquo;t run. Leave empty to hide it.
+      </p>
+      <div className="mb-2 flex gap-1 rounded-lg bg-aura-canvas p-1 text-sm font-semibold" role="tablist">
+        {(["HTML", "Preview"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={(t === "Preview") === preview}
+            onClick={() => setPreview(t === "Preview")}
+            className={`flex-1 rounded-md px-3 py-1.5 transition ${(t === "Preview") === preview ? "bg-white text-aura-emerald shadow-sm" : "text-aura-muted"}`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+      {preview ? (
+        value.trim() ? (
+          <div className="max-h-[480px] overflow-auto rounded-lg border border-aura-line bg-white">
+            <CustomHtml html={value} />
+          </div>
+        ) : (
+          <p className="rounded-lg border border-dashed border-aura-line px-4 py-8 text-center text-sm text-aura-muted">Nothing to preview yet.</p>
+        )
+      ) : (
+        <textarea
+          className={`${inputCls} h-56 resize-y py-2.5 font-mono text-[13px] leading-5`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          maxLength={40000}
+          spellCheck={false}
+          placeholder={'<div style="text-align:center;padding:24px">\n  <h2>Why you\'ll love it</h2>\n  <img src="https://…/banner.jpg" alt="">\n</div>'}
+        />
+      )}
+      <p className="mt-1 text-right text-[11px] text-aura-muted">{value.length.toLocaleString("en-IN")} / 40,000</p>
+    </fieldset>
   );
 }

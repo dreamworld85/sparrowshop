@@ -9,6 +9,7 @@ import {
   GalleryHorizontalEnd,
   LayoutDashboard,
   ListOrdered,
+  MessageSquareQuote,
   LoaderCircle,
   LogOut,
   Package,
@@ -37,6 +38,7 @@ import CustomersView from "@/components/admin/CustomersView";
 import SettingsView from "@/components/admin/SettingsView";
 import AppearanceView from "@/components/admin/AppearanceView";
 import PagesView from "@/components/admin/PagesView";
+import TestimonialsView from "@/components/admin/TestimonialsView";
 
 const NAV: { id: View; label: string; icon: typeof Package }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -46,6 +48,7 @@ const NAV: { id: View; label: string; icon: typeof Package }[] = [
   { id: "categories", label: "Categories", icon: Shapes },
   { id: "banners", label: "Banners", icon: GalleryHorizontalEnd },
   { id: "coupons", label: "Coupons", icon: TicketPercent },
+  { id: "testimonials", label: "Testimonials", icon: MessageSquareQuote },
   { id: "customers", label: "Customers", icon: Users },
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "pages", label: "Policy pages", icon: FileText },
@@ -230,6 +233,7 @@ export default function AdminApp({
       ...content.products.map((p) => p.image),
       ...content.categories.map((c) => c.image),
       ...Object.values(content.banners).flatMap((g) => g.flatMap((b) => b.images)),
+      ...content.testimonials.flatMap((t) => [t.photo, ...t.images]),
     ];
     return [...new Set(all.filter(Boolean))];
   }, [content]);
@@ -339,6 +343,7 @@ export default function AdminApp({
             {view === "banners" && <BannersView filter={filter} />}
             {view === "orders" && <OrdersView />}
             {view === "coupons" && <CouponsView />}
+            {view === "testimonials" && <TestimonialsView />}
             {view === "customers" && <CustomersView />}
             {view === "appearance" && <AppearanceView />}
             {view === "pages" && <PagesView />}

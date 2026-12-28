@@ -12,6 +12,7 @@ const LABEL_FIELDS: [keyof SectionLabels, string, string][] = [
   ["bestSellers", "Best Sellers section", "Homepage, product grid"],
   ["newArrivals", "New Arrivals section", "Homepage, newest products (filled in automatically)"],
   ["bestDeals", "Best Deals section", "Homepage, product grid"],
+  ["testimonials", "Testimonials heading", "Product pages, above the footer"],
   ["featured", "Featured section", "Spotlight area"],
   ["exclusive", "Exclusive banners", "Bottom banner row"],
   ["navDeals", "Deals link", "Under the search bar"],

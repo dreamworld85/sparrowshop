@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { BadgePercent, CircleX, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Minus, Plus, RotateCcw, Share2, ShieldCheck, ShoppingBag, Truck, Zap } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import PincodeBox from "@/components/shop/PincodeBox";
+import CustomHtml from "@/components/shop/CustomHtml";
+import Testimonials from "@/components/shop/Testimonials";
 import ProductCard, { DiscountBadge, Rating, WishlistButton } from "@/components/ProductCard";
 import { useStore } from "@/context/StoreContext";
 import {
@@ -37,7 +39,7 @@ const MARKET_ICON = { amazon: "/images/marketplaces/amazon.png", flipkart: "/ima
 
 const RECENT_KEY = "aura_recent_v1";
 
-export default function ProductDetail({ product: p, initialVariant }: { product: ShopProduct; initialVariant?: string }) {
+export default function ProductDetail({ product: p, initialVariant, customHtml = "" }: { product: ShopProduct; initialVariant?: string; customHtml?: string }) {
   const router = useRouter();
   const { storefront, addToCart, qtyInCart, notify, productById, pincode } = useStore();
   const s = storefront.settings;
@@ -514,8 +516,17 @@ export default function ProductDetail({ product: p, initialVariant }: { product:
       </div>
 
       <Shelf title="Similar products" items={similar} href={`/products?category=${p.category}`} />
+      {customHtml && (
+        <section className="mt-12 overflow-hidden px-4 sm:px-0">
+          <CustomHtml html={customHtml} title={`More about ${p.title}`} />
+        </section>
+      )}
       <Shelf title="You may also like" items={alsoLike} href="/products?sort=popular" />
       <Shelf title="Recently viewed" items={recentlyViewed} />
+      <Testimonials
+        title={storefront.labels.testimonials}
+        items={storefront.testimonials.filter((t) => !t.product || t.product === p.id)}
+      />
 
       {/* mobile sticky buttons */}
       <div className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 gap-2 border-t border-aura-line bg-white p-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] sm:hidden">

@@ -25,8 +25,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params, searchParams }: Props) {
-  const p = await find((await params).id);
+  const id = decodeURIComponent((await params).id);
+  const { storefront, content } = await loadShop();
+  const p = storefront.products.find((x) => x.id === id);
   if (!p) notFound();
   const { variant } = await searchParams;
-  return <ProductDetail key={p.id} product={p} initialVariant={variant} />;
+  const customHtml = content.products.find((x) => x.id === p.id)?.customHtml ?? "";
+  return <ProductDetail key={p.id} product={p} initialVariant={variant} customHtml={customHtml} />;
 }
