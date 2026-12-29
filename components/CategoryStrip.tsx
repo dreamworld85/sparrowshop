@@ -58,7 +58,16 @@ export default function CategoryStrip({ active }: { active?: string }) {
                       <LayoutGrid className="h-7 w-7" strokeWidth={1.6} />
                     </span>
                   ) : (
-                    <SmartImage src={c.image} alt="" category={c.id} className="h-full w-full transition duration-300 group-hover:scale-105" />
+                    // the whole picture, centred, with the same space on every side
+                    <span className={`absolute inset-0 grid place-items-center ${c.image ? "p-[10%]" : ""}`}>
+                      <SmartImage
+                        src={c.image}
+                        alt=""
+                        category={c.id}
+                        fit="contain"
+                        className="h-full w-full transition duration-300 group-hover:scale-105"
+                      />
+                    </span>
                   )}
                 </span>
                 <span

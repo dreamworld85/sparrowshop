@@ -39,6 +39,8 @@ interface SmartImageProps {
   /** Size of the fallback icon */
   iconClassName?: string;
   eager?: boolean;
+  /** "cover" fills the box and may crop; "contain" shows the whole picture */
+  fit?: "cover" | "contain";
 }
 
 /**
@@ -46,7 +48,7 @@ interface SmartImageProps {
  * to load, a pastel gradient tile with a category icon is shown instead.
  * Swap to `next/image` if you move photos to your own CDN / add domains.
  */
-export default function SmartImage({ src, alt, category, className = "", iconClassName = "h-1/3 w-1/3", eager }: SmartImageProps) {
+export default function SmartImage({ src, alt, category, className = "", iconClassName = "h-1/3 w-1/3", eager, fit = "cover" }: SmartImageProps) {
   const [failed, setFailed] = useState(!src);
   const [lastSrc, setLastSrc] = useState(src);
   if (src !== lastSrc) {
@@ -77,7 +79,7 @@ export default function SmartImage({ src, alt, category, className = "", iconCla
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       onError={() => setFailed(true)}
-      className={`object-cover ${className}`}
+      className={`${fit === "contain" ? "object-contain" : "object-cover"} ${className}`}
     />
   );
 }

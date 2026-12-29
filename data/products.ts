@@ -388,6 +388,7 @@ export const TINTS = [
   { cls: "bg-aura-apricot", name: "Apricot", hex: "#f9a45f" },
   { cls: "bg-aura-lavender", name: "Orchid", hex: "#e7a8ec" },
   { cls: "bg-aura-champagne", name: "Marigold", hex: "#ffcb3d" },
+  { cls: "bg-white", name: "White", hex: "#ffffff" },
 ] as const;
 
 export const BANNER_GROUPS: { id: BannerGroup; label: string; slots: number; size: string; hint: string }[] = [
