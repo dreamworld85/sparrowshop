@@ -4,7 +4,7 @@ import { tx, readOrders } from "@/lib/content";
 import { deductStock, expireUnpaid, newOrderId, quoteFor } from "@/lib/shop";
 import { currentCustomer } from "@/lib/customer-auth";
 import { createRazorpayOrder, razorpayKeys } from "@/lib/razorpay";
-import { brand } from "@/data/products";
+import { paymentBrand } from "@/lib/payment-brand";
 import { gstinProblem } from "@/data/gst";
 import {
   EMAIL_RE,
@@ -133,7 +133,7 @@ export async function POST(req: Request) {
         key: keys!.id,
         orderId: rzpId,
         amount: Math.round(order.total * 100),
-        name: brand.name,
+        ...(await paymentBrand()),
         description: `Order ${order.id}`,
         prefill: { name: contact.name, email: contact.email, contact: contact.phone },
       },

@@ -328,7 +328,7 @@ export interface Storefront {
 /* ------------------------------------------------------------------ */
 
 export const brand = {
-  name: "AURA",
+  name: "EVERSELL",
   tagline: "Everyday Living, Elevated",
   supportEmail: "eversell@greensparrows.com",
   supportPhone: "+91 94951 26132",

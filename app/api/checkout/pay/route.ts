@@ -1,6 +1,6 @@
 import { readOrders, tx } from "@/lib/content";
 import { createRazorpayOrder, razorpayKeys } from "@/lib/razorpay";
-import { brand } from "@/data/products";
+import { paymentBrand } from "@/lib/payment-brand";
 
 /** "Pay now" again for an order that is still waiting for payment. */
 export async function POST(req: Request) {
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
       key: keys.id,
       orderId: rzp,
       amount: Math.round(o.total * 100),
-      name: brand.name,
+      ...(await paymentBrand()),
       description: `Order ${o.id}`,
       prefill: { name: o.customer.name, email: o.customer.email, contact: o.customer.phone },
     },
