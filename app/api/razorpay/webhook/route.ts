@@ -9,7 +9,7 @@ import { verifyWebhookSignature } from "@/lib/razorpay";
  */
 export async function POST(req: Request) {
   const raw = await req.text();
-  if (!verifyWebhookSignature(raw, req.headers.get("x-razorpay-signature") ?? "")) return new Response("bad signature", { status: 400 });
+  if (!(await verifyWebhookSignature(raw, req.headers.get("x-razorpay-signature") ?? ""))) return new Response("bad signature", { status: 400 });
   const evt = JSON.parse(raw) as { event?: string; payload?: { payment?: { entity?: { id: string; order_id: string } } } };
   const p = evt.payload?.payment?.entity;
   if ((evt.event === "payment.captured" || evt.event === "order.paid") && p?.order_id) await markPaid({ razorpayOrderId: p.order_id }, p.id);

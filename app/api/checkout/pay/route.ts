@@ -6,7 +6,7 @@ import { brand } from "@/data/products";
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as { orderId?: string; key?: string };
   const o = (await readOrders()).find((x) => x.id === b.orderId && x.accessKey === b.key);
-  const keys = razorpayKeys();
+  const keys = await razorpayKeys();
   if (!o || !keys) return Response.json({ error: "Order not found." }, { status: 404 });
   if (o.status !== "pending_payment") return Response.json({ error: "This order doesn't need payment." }, { status: 409 });
   let rzp = o.payment.razorpayOrderId;

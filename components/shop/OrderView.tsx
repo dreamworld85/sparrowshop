@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, CircleCheck, FileText, Clock, Copy, CreditCard, LoaderCircle, MapPin, Package, Truck, CircleX } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
+import ReviewBox from "@/components/shop/ReviewBox";
 import { useStore } from "@/context/StoreContext";
 import { formatPrice } from "@/data/products";
 import { ORDER_STATUS_LABEL, ORDER_STEPS, formatAddress, type Order } from "@/data/orders";
@@ -181,7 +182,8 @@ export default function OrderView({ order: o, accessKey, justPaid, canPayOnline 
             </h2>
             <ul className="divide-y divide-aura-line">
               {o.items.map((it, i) => (
-                <li key={i} className="flex gap-3 p-4">
+                <li key={i} className="p-4">
+                  <div className="flex gap-3">
                   <SmartImage src={it.image} alt="" category={it.category} className="h-20 w-20 shrink-0 rounded-md" />
                   <div className="min-w-0 flex-1">
                     <Link href={`/products/${encodeURIComponent(it.productId)}`} className="line-clamp-2 text-sm font-semibold text-aura-ink hover:text-aura-emerald">
@@ -191,6 +193,12 @@ export default function OrderView({ order: o, accessKey, justPaid, canPayOnline 
                     <p className="mt-1 text-xs text-aura-muted">Qty {it.qty}</p>
                   </div>
                   <p className="text-sm font-bold text-aura-ink">{formatPrice(it.price * it.qty)}</p>
+                  </div>
+                  {o.status === "delivered" && (
+                    <div className="sm:pl-[5.75rem]">
+                      <ReviewBox orderId={o.id} accessKey={accessKey} item={i} buyerName={o.customer.name} initial={it.review} />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

@@ -86,6 +86,17 @@ export const fileStorage: Storage = {
     });
   },
 
+  setSecret(name, value) {
+    return locked(async () => {
+      const f = file(name === "session" ? ".secret" : `.${name}.secret`);
+      if (value === null) await fs.rm(f, { force: true });
+      else {
+        await fs.mkdir(CONTENT_DIR, { recursive: true });
+        await fs.writeFile(f, value, "utf8");
+      }
+    });
+  },
+
   async saveMedia(name, _mime, data) {
     await fs.mkdir(UPLOAD_DIR, { recursive: true });
     await fs.writeFile(path.join(UPLOAD_DIR, name), data);

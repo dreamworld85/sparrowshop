@@ -1,3 +1,4 @@
+import { approvedReviews } from "@/lib/reviews";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductDetail from "@/components/shop/ProductDetail";
@@ -31,5 +32,6 @@ export default async function ProductPage({ params, searchParams }: Props) {
   if (!p) notFound();
   const { variant } = await searchParams;
   const customHtml = content.products.find((x) => x.id === p.id)?.customHtml ?? "";
-  return <ProductDetail key={p.id} product={p} initialVariant={variant} customHtml={customHtml} />;
+  const reviews = (await approvedReviews().catch(() => [])).filter((r) => r.product === p.id).slice(0, 30);
+  return <ProductDetail key={p.id} product={p} initialVariant={variant} customHtml={customHtml} reviews={reviews} />;
 }

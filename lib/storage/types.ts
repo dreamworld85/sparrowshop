@@ -27,6 +27,8 @@ export interface Storage {
   getSecret(name: string): Promise<string | null>;
   /** Store the value only if none exists yet; returns the value that is stored. */
   setSecretOnce(name: string, value: string): Promise<string>;
+  /** Store or replace a value; null removes it. */
+  setSecret(name: string, value: string | null): Promise<void>;
   saveMedia(name: string, mime: string, data: Buffer): Promise<void>;
   readMedia(name: string): Promise<MediaFile | null>;
   deleteMedia(name: string): Promise<void>;

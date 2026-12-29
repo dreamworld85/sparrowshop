@@ -29,5 +29,5 @@ export default async function OrderPage({ params, searchParams }: Props) {
       </main>
     );
 
-  return <OrderView order={publicOrder(order)} accessKey={order.accessKey} justPaid={paid === "1"} canPayOnline={!!razorpayKeys()} />;
+  return <OrderView order={publicOrder(order)} accessKey={order.accessKey} justPaid={paid === "1"} canPayOnline={!!(await razorpayKeys())} />;
 }

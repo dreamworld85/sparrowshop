@@ -245,8 +245,8 @@ export default function AdminApp({
   }, [content]);
 
   const value: AdminValue = useMemo(
-    () => ({ content, update, replace, notify, ask, openProduct: setEditing, go, library, inventory, setStock, razorpay, services, pendingOrders, refreshPending }),
-    [content, update, replace, notify, ask, go, library, inventory, setStock, razorpay, services, pendingOrders, refreshPending]
+    () => ({ content, update, replace, notify, ask, openProduct: setEditing, go, library, inventory, setStock, razorpay, defaultPassword, services, pendingOrders, refreshPending }),
+    [content, update, replace, notify, ask, go, library, inventory, setStock, razorpay, defaultPassword, services, pendingOrders, refreshPending]
   );
 
   const logout = async () => {

@@ -1,18 +1,19 @@
 import { createHmac, timingSafeEqual } from "crypto";
+import { keyValue } from "@/lib/keys";
 
 /**
  * Razorpay over plain HTTPS — no SDK needed.
- * Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in .env.local
- * (test keys start with rzp_test_, live keys with rzp_live_).
+ * Keys come from Admin → Settings, or RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET in the
+ * hosting panel (test keys start with rzp_test_, live keys with rzp_live_).
  */
-export const razorpayKeys = () => {
-  const id = process.env.RAZORPAY_KEY_ID ?? "";
-  const secret = process.env.RAZORPAY_KEY_SECRET ?? "";
+export const razorpayKeys = async () => {
+  const id = ((await keyValue("RAZORPAY_KEY_ID")) ?? "").trim();
+  const secret = ((await keyValue("RAZORPAY_KEY_SECRET")) ?? "").trim();
   return id && secret ? { id, secret, test: id.startsWith("rzp_test_") } : null;
 };
 
 export async function createRazorpayOrder(amountRupees: number, receipt: string, notes: Record<string, string>) {
-  const keys = razorpayKeys();
+  const keys = await razorpayKeys();
   if (!keys) throw new Error("Razorpay keys are not set");
   const res = await fetch("https://api.razorpay.com/v1/orders", {
     method: "POST",
@@ -34,16 +35,16 @@ const safeEqual = (a: string, b: string) => {
 };
 
 /** Checks the signature Razorpay returns to the browser after payment. */
-export function verifyPaymentSignature(orderId: string, paymentId: string, signature: string) {
-  const keys = razorpayKeys();
+export async function verifyPaymentSignature(orderId: string, paymentId: string, signature: string) {
+  const keys = await razorpayKeys();
   if (!keys || !signature) return false;
   const expected = createHmac("sha256", keys.secret).update(`${orderId}|${paymentId}`).digest("hex");
   return safeEqual(expected, signature);
 }
 
 /** Checks the X-Razorpay-Signature header on webhooks (RAZORPAY_WEBHOOK_SECRET). */
-export function verifyWebhookSignature(body: string, signature: string) {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+export async function verifyWebhookSignature(body: string, signature: string) {
+  const secret = ((await keyValue("RAZORPAY_WEBHOOK_SECRET")) ?? "").trim();
   if (!secret || !signature) return false;
   const expected = createHmac("sha256", secret).update(body).digest("hex");
   return safeEqual(expected, signature);

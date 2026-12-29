@@ -152,6 +152,8 @@ export interface Testimonial {
   /** "" = shown on every product page, or one product's id */
   product: string;
   active: boolean;
+  /** set only for reviews written by buyers of a delivered order, never by the admin form */
+  verified?: boolean;
 }
 
 /** Packing fields that stay in the admin and are removed from the shop data */

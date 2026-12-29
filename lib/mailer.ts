@@ -1,3 +1,4 @@
+import { keyValue } from "@/lib/keys";
 import net from "net";
 import tls from "tls";
 import { randomBytes } from "crypto";
@@ -27,18 +28,18 @@ export interface MailConfig {
   secure: boolean;
 }
 
-export function mailConfig(): MailConfig | null {
-  const host = process.env.SMTP_HOST?.trim();
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS?.replace(/\s+/g, ""); // Gmail shows app passwords with spaces
+export async function mailConfig(): Promise<MailConfig | null> {
+  const host = (await keyValue("SMTP_HOST"))?.trim();
+  const user = (await keyValue("SMTP_USER"))?.trim();
+  const pass = (await keyValue("SMTP_PASS"))?.replace(/\s+/g, ""); // Gmail shows app passwords with spaces
   if (!host || !user || !pass) return null;
-  const port = Number(process.env.SMTP_PORT) || 465;
+  const port = Number(await keyValue("SMTP_PORT")) || 465;
   return {
     host,
     port,
     user,
     pass,
-    from: process.env.MAIL_FROM?.trim() || user,
+    from: (await keyValue("MAIL_FROM"))?.trim() || user,
     secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "1" || process.env.SMTP_SECURE === "true" : port === 465,
   };
 }
@@ -188,7 +189,7 @@ function smtp(cfg: MailConfig, mail: Mail): Promise<void> {
 }
 
 export async function sendMail(mail: Mail): Promise<SendResult> {
-  const cfg = mailConfig();
+  const cfg = await mailConfig();
   if (!cfg) {
     // not set up: keep a copy to open in the browser
     try {

@@ -324,6 +324,12 @@ export const mysqlStorage: Storage = {
     return (await mysqlStorage.getSecret(name)) ?? value;
   },
 
+  async setSecret(name, value) {
+    const pool = await getPool();
+    if (value === null) await pool.query("DELETE FROM app_secrets WHERE name = ?", [name]);
+    else await pool.query("REPLACE INTO app_secrets (name, value) VALUES (?, ?)", [name, value]);
+  },
+
   async saveMedia(name, mime, data) {
     const pool = await getPool();
     await pool.query("REPLACE INTO media (name, mime, data, created_at) VALUES (?, ?, ?, ?)", [name, mime, data, Date.now()]);

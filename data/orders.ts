@@ -67,6 +67,33 @@ export interface OrderItem {
   hsn?: string;
   /** GST % included in the price */
   gstRate?: number;
+  /** The buyer's review, written after delivery */
+  review?: ItemReview;
+}
+
+/** A buyer's review of one item. Shown in the product's testimonials once the admin approves it. */
+export interface ItemReview {
+  /** 1–5 stars */
+  rating: number;
+  text: string;
+  /** photos the buyer added (up to 4), /api/media/review-… */
+  images: string[];
+  /** name shown with the review, e.g. "Anjali P." */
+  name: string;
+  /** city from the delivery address */
+  place: string;
+  at: number;
+  status: "pending" | "approved" | "hidden";
+}
+
+export const REVIEW_MAX_IMAGES = 4;
+export const REVIEW_MAX_TEXT = 1000;
+
+/** "Anjali Prakash" → "Anjali P." so a full name isn't shown publicly */
+export function shortName(full: string) {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "Customer";
+  return parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1].charAt(0).toUpperCase()}.`;
 }
 
 /** Parcel size for the courier: weight in kg, sizes in cm */

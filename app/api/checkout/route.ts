@@ -69,7 +69,7 @@ export async function POST(req: Request) {
   if (body.coupon && quote.couponError) return bad(quote.couponError, 400, { quote });
 
   if (payment === "cod" && !quote.codAvailable) return bad("Cash on Delivery isn't available for this order.");
-  const keys = razorpayKeys();
+  const keys = await razorpayKeys();
   if (payment === "razorpay" && (!keys || !content.settings.razorpayEnabled)) return bad("Online payment isn't available right now.");
 
   const now = Date.now();

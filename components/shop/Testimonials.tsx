@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Quote, Star, X } from "lucide-react";
+import { BadgeCheck, ChevronLeft, ChevronRight, Quote, Star, X } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import type { Testimonial } from "@/data/products";
 
@@ -82,7 +82,15 @@ export default function Testimonials({ title, items }: { title: string; items: T
               )}
               <span className="min-w-0">
                 <span className="block truncate text-sm font-bold text-aura-ink">{t.name || "Customer"}</span>
-                {t.place && <span className="block truncate text-xs text-aura-muted">{t.place}</span>}
+                <span className="flex items-center gap-1.5 truncate text-xs text-aura-muted">
+                  {t.verified && (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-aura-emerald">
+                      <BadgeCheck className="h-3.5 w-3.5" /> Verified buyer
+                    </span>
+                  )}
+                  {t.verified && t.place && <span aria-hidden>·</span>}
+                  {t.place && <span className="truncate">{t.place}</span>}
+                </span>
               </span>
             </figcaption>
           </figure>

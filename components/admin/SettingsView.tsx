@@ -6,6 +6,7 @@ import { Field, Toggle, inputCls } from "@/components/admin/ui";
 import { formatPrice, type Settings } from "@/data/products";
 import { OrderEmailSettings, SignInSettings } from "@/components/admin/ServicesSettings";
 import SellerSettings from "@/components/admin/SellerSettings";
+import KeysSettings from "@/components/admin/KeysSettings";
 
 export default function SettingsView() {
   const { content, update, razorpay } = useAdmin();
@@ -111,16 +112,16 @@ export default function SettingsView() {
           </li>
           <li>Generate a key. Test keys start with rzp_test_, live keys (after KYC) with rzp_live_.</li>
           <li>
-            Add them to the <code>.env.local</code> file in the project folder and restart the site:
-            <pre className="mt-1.5 overflow-x-auto rounded-md bg-aura-canvas p-3 text-xs">{`RAZORPAY_KEY_ID=rzp_test_xxxxxxxx
-RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxx`}</pre>
+            Paste the Key ID and Key Secret in <b>Payment &amp; email keys</b> below (or in Hostinger&rsquo;s environment variables), then refresh this page.
           </li>
           <li>
-            Optional, once the site is online: in Razorpay add a webhook to <code>https://your-domain/api/razorpay/webhook</code> for <b>payment.captured</b> and{" "}
-            <b>order.paid</b>, and put its secret in <code>RAZORPAY_WEBHOOK_SECRET</code>.
+            Recommended: in Razorpay add a webhook to <code>https://eversell.in/api/razorpay/webhook</code> for <b>payment.captured</b> and <b>order.paid</b>, and paste the
+            secret you chose there as the <b>Webhook Secret</b> below.
           </li>
         </ol>
       </section>
+
+      <KeysSettings />
 
       <OrderEmailSettings />
       <SignInSettings />

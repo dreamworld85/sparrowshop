@@ -48,6 +48,10 @@ export const saveMedia = (name: string, mime: string, data: Buffer) => storage.s
 export const readMedia = (name: string): Promise<MediaFile | null> => storage.readMedia(name);
 export const deleteMedia = (name: string) => storage.deleteMedia(name);
 
+/* ---------- keys saved from Admin → Settings ---------- */
+export const getStoredSecret = (name: string) => storage.getSecret(name);
+export const setStoredSecret = (name: string, value: string | null) => storage.setSecret(name, value);
+
 /* ---------- a random secret, used when SESSION_SECRET isn't set ---------- */
 let cachedSecret: string | null = null;
 export async function sessionSecret(): Promise<string> {

@@ -31,6 +31,7 @@ import {
   offerFor,
   stockOf,
   type ShopProduct,
+  type Testimonial,
   MARKETPLACES,
 } from "@/data/products";
 
@@ -39,7 +40,18 @@ const MARKET_ICON = { amazon: "/images/marketplaces/amazon.png", flipkart: "/ima
 
 const RECENT_KEY = "aura_recent_v1";
 
-export default function ProductDetail({ product: p, initialVariant, customHtml = "" }: { product: ShopProduct; initialVariant?: string; customHtml?: string }) {
+export default function ProductDetail({
+  product: p,
+  initialVariant,
+  customHtml = "",
+  reviews = [],
+}: {
+  product: ShopProduct;
+  initialVariant?: string;
+  customHtml?: string;
+  /** approved buyer reviews of this product */
+  reviews?: Testimonial[];
+}) {
   const router = useRouter();
   const { storefront, addToCart, qtyInCart, notify, productById, pincode } = useStore();
   const s = storefront.settings;
@@ -524,7 +536,7 @@ export default function ProductDetail({ product: p, initialVariant, customHtml =
       <Shelf title="You may also like" items={alsoLike} href="/products?sort=popular" />
       <Testimonials
         title={storefront.labels.testimonials}
-        items={storefront.testimonials.filter((t) => !t.product || t.product === p.id)}
+        items={[...reviews, ...storefront.testimonials.filter((t) => !t.product || t.product === p.id)]}
       />
       <Shelf title="Recently viewed" items={recentlyViewed} />
 

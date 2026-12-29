@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { clone, useAdmin } from "@/components/admin/AdminContext";
 import { Button, IconButton, Toggle } from "@/components/admin/ui";
 import TestimonialForm, { newTestimonial } from "@/components/admin/TestimonialForm";
+import CustomerReviews from "@/components/admin/CustomerReviews";
 import type { Testimonial } from "@/data/products";
 
 export default function TestimonialsView() {
@@ -45,6 +46,10 @@ export default function TestimonialsView() {
           <Plus className="h-4 w-4" /> Add testimonial
         </Button>
       </div>
+
+      <CustomerReviews />
+
+      <h2 className="pt-2 text-lg font-bold text-aura-ink">Testimonials you add</h2>
 
       {!list.length && (
         <div className="rounded-lg border border-dashed border-black/15 bg-white px-6 py-12 text-center text-sm text-aura-muted">

@@ -26,6 +26,8 @@ export interface AdminValue {
   inventory: Inventory;
   setStock: (changes: Inventory) => void;
   razorpay: { configured: boolean; test: boolean; webhook: boolean };
+  /** true while ADMIN_PASSWORD isn't set in the hosting panel */
+  defaultPassword: boolean;
   /** Email + sign-in services set up in .env.local */
   services: {
     email: { configured: boolean; from: string; host: string };
