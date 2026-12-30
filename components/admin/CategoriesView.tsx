@@ -540,7 +540,7 @@ function NameSuggest({
 function IconSetDialog({ onClose }: { onClose: () => void }) {
   const { content, update, notify } = useAdmin();
   const [replacePhotos, setReplacePhotos] = useState(true);
-  const [tint, setTint] = useState("bg-[#f3eefc]");
+  const [tint, setTint] = useState("bg-[#ebe2fb]");
   const plan = planIcons(content.categories, replacePhotos);
   const missing = plan.filter((i) => !i.matches.length && !i.keptPhoto.length);
   const [create, setCreate] = useState<Set<string>>(() => new Set(missing.map((i) => i.preset.id)));

@@ -52,8 +52,10 @@ export default function CategoryStrip({ active }: { active?: string }) {
         style={spread ? ({ "--cols": tiles.length } as CSSProperties) : undefined}
         className={`no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto scroll-smooth px-4 pb-1 sm:gap-6 lg:mx-0 lg:px-0 ${
           spread
-            ? // 6–8 fill the row edge to edge; fewer sit together in the middle
-              `lg:grid lg:grid-cols-[repeat(var(--cols),minmax(0,170px))] lg:gap-4 lg:overflow-visible ${tiles.length >= 6 ? "lg:justify-between" : "lg:justify-center"}`
+            ? // 6–8 fill the row edge to edge; fewer line up from the left under the heading
+              `lg:grid lg:overflow-visible ${
+                tiles.length >= 6 ? "lg:grid-cols-[repeat(var(--cols),minmax(0,170px))] lg:justify-between lg:gap-4" : "lg:grid-cols-[repeat(var(--cols),120px)] lg:justify-start lg:gap-10"
+              }`
             : "lg:gap-8 lg:scroll-px-0"
         }`}
       >
