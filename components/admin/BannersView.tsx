@@ -5,7 +5,20 @@ import { ArrowDown, ArrowRight, ArrowUp, Plus, Trash2 } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import { clone, useAdmin } from "@/components/admin/AdminContext";
 import { Button, Field, IconButton, ImageDrop, TintPicker, Toggle, inputCls } from "@/components/admin/ui";
-import { BANNER_GROUPS, categoryPath, type Banner, type BannerGroup } from "@/data/products";
+import {
+  BANNER_FRAME_MAX,
+  BANNER_GROUPS,
+  BANNER_MARGIN_MAX,
+  BANNER_PAD_MAX,
+  bannerBgStyle,
+  bannerImgBoxStyle,
+  bannerImgStyle,
+  categoryPath,
+  bannerBadge,
+  bannerBadgeStyle,
+  type Banner,
+  type BannerGroup,
+} from "@/data/products";
 
 const BASE_LINKS = [
   { href: "/products", label: "All products" },
@@ -121,9 +134,14 @@ export default function BannersView({ filter = "" }: { filter?: string }) {
               {/* Live preview */}
               <div>
                 <p className="mb-1.5 text-sm font-semibold text-aura-ink">Preview</p>
-                <div className={`relative flex min-h-[190px] items-center overflow-hidden rounded-xl p-5 ${b.bg} ${b.active === false ? "opacity-60" : ""}`}>
-                  <span className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/40" />
+                <div className={`relative flex min-h-[190px] items-center overflow-hidden rounded-xl p-5 ${b.bg} ${b.active === false ? "opacity-60" : ""}`} style={bannerBgStyle(b)}>
+                  {!b.bgImage && <span className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/40" />}
                   <div className="relative z-10 max-w-[55%]">
+                    {bannerBadge(b, i, group).trim() && (
+                      <span className="mb-2 inline-block rounded-full bg-white/70 px-2.5 py-0.5 text-[10px] font-semibold text-aura-emerald" style={bannerBadgeStyle(b)}>
+                        {bannerBadge(b, i, group)}
+                      </span>
+                    )}
                     <p className="font-display text-xl font-semibold leading-tight text-aura-ink [text-wrap:balance]">{b.title || "Headline"}</p>
                     {b.subtitle && group !== "mini" && <p className="mt-1.5 text-xs text-aura-ink/70">{b.subtitle}</p>}
                     <span
@@ -136,11 +154,11 @@ export default function BannersView({ filter = "" }: { filter?: string }) {
                       {b.cta || "Shop Now"} <ArrowRight className="h-3 w-3" />
                     </span>
                   </div>
-                  <div className="absolute inset-y-0 right-0 flex w-[42%] items-center justify-end gap-2 p-3">
+                  <div className="absolute inset-y-0 right-0 flex w-[42%] items-center justify-end gap-2 p-3" style={bannerImgBoxStyle(b)}>
                     {meta.slots > 1 && b.images[1] && (
-                      <SmartImage src={b.images[1]} alt="" category={b.category} className="hidden h-[55%] w-[42%] self-end rounded-lg ring-2 ring-white/60 sm:block" />
+                      <SmartImage src={b.images[1]} alt="" category={b.category} style={bannerImgStyle(b)} className={`hidden h-[55%] w-[42%] self-end rounded-lg sm:block`} />
                     )}
-                    <SmartImage src={b.images[0]} alt="" category={b.category} className="h-[80%] w-full rounded-lg ring-2 ring-white/60 sm:w-[56%]" />
+                    <SmartImage src={b.images[0]} alt="" category={b.category} style={bannerImgStyle(b)} className={`h-[80%] w-full rounded-lg sm:w-[56%]`} />
                   </div>
                 </div>
                 <div className={`mt-4 grid gap-3 ${meta.slots > 1 ? "grid-cols-2" : "grid-cols-1 sm:max-w-[50%]"}`}>
@@ -164,6 +182,21 @@ export default function BannersView({ filter = "" }: { filter?: string }) {
 
               {/* Fields */}
               <div className="space-y-4">
+                <Field label="Small tag" hint={group === "hero" ? "The round label above the headline, e.g. an offer. Leave it empty to hide it." : "Optional round label above the headline, e.g. “Flat 20% off”."}>
+                  <input
+                    className={inputCls}
+                    value={bannerBadge(b, i, group)}
+                    onChange={(e) => set(i, { badge: e.target.value })}
+                    maxLength={40}
+                    placeholder="e.g. Only at EVERSELL · Flat 20% off"
+                  />
+                </Field>
+                {bannerBadge(b, i, group).trim() && (
+                  <div className="flex flex-wrap gap-4">
+                    <ColourField label="Tag colour" value={b.badgeBg} fallback="#ffffff" onChange={(v) => set(i, { badgeBg: v })} />
+                    <ColourField label="Tag text" value={b.badgeText} fallback={EMERALD} onChange={(v) => set(i, { badgeText: v })} />
+                  </div>
+                )}
                 <Field label="Headline">
                   <input className={inputCls} value={b.title} onChange={(e) => set(i, { title: e.target.value })} maxLength={160} />
                 </Field>
@@ -200,11 +233,102 @@ export default function BannersView({ filter = "" }: { filter?: string }) {
                   <span className="mb-1.5 block text-sm font-semibold text-aura-ink">Background colour</span>
                   <TintPicker value={b.bg} onChange={(v) => set(i, { bg: v })} />
                 </div>
+                <div>
+                  <span className="mb-1.5 block text-sm font-semibold text-aura-ink">Background image</span>
+                  <div className="max-w-[260px]">
+                    <ImageDrop value={b.bgImage ?? ""} onChange={(v) => set(i, { bgImage: v || undefined })} category={b.category} library={library} className="aspect-[16/7]" />
+                  </div>
+                  <p className="mt-1 text-xs text-aura-muted">Optional. Fills the whole banner; the colour above shows while it loads. Wide pictures work best (about 1600 × 700).</p>
+                </div>
+                <div className="space-y-3 rounded-lg bg-aura-canvas p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-semibold text-aura-ink">Picture spacing</span>
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-aura-emerald hover:underline"
+                      onClick={() => set(i, { imgPadding: undefined, imgMargin: undefined, imgFrame: undefined, frameWidth: undefined, frameColor: undefined, imgShadow: undefined, imgBg: undefined })}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  <Slider
+                    label="Padding inside the picture"
+                    value={b.imgPadding ?? 0}
+                    max={BANNER_PAD_MAX}
+                    onChange={(v) => set(i, { imgPadding: v })}
+                  />
+                  <Slider
+                    label="Margin from the banner edge"
+                    value={b.imgMargin ?? (group === "hero" ? 24 : group === "mini" ? 12 : 20)}
+                    max={BANNER_MARGIN_MAX}
+                    onChange={(v) => set(i, { imgMargin: v })}
+                  />
+                  <Slider
+                    label="Border around the pictures"
+                    value={b.imgFrame === false ? 0 : b.frameWidth ?? 4}
+                    max={BANNER_FRAME_MAX}
+                    step={1}
+                    onChange={(v) => set(i, { frameWidth: v, imgFrame: undefined })}
+                  />
+                  <div className="flex flex-wrap items-end gap-4">
+                    <ColourField label="Border colour" value={b.frameColor} fallback="#ffffff" onChange={(v) => set(i, { frameColor: v, imgFrame: undefined })} />
+                    {(b.imgPadding ?? 0) > 0 && (
+                      <ColourField label="Behind the picture" value={b.imgBg} fallback="#ffffff" onChange={(v) => set(i, { imgBg: v })} />
+                    )}
+                    <label className="ml-auto flex items-center gap-2 text-sm text-aura-ink">
+                      Shadow
+                      <Toggle
+                        label="Picture shadow"
+                        checked={b.imgFrame !== false && b.imgShadow !== false}
+                        onChange={(v) => set(i, { imgShadow: v ? undefined : false, imgFrame: undefined })}
+                        onLabel="On"
+                        offLabel="Off"
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function Slider({ label, value, max, step = 2, onChange }: { label: string; value: number; max: number; step?: number; onChange: (v: number) => void }) {
+  return (
+    <label className="block">
+      <span className="mb-1 flex items-center justify-between text-sm text-aura-ink">
+        {label}
+        <span className="tabular-nums text-xs font-semibold text-aura-muted">{value}px</span>
+      </span>
+      <input type="range" min={0} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-aura-emerald" />
+    </label>
+  );
+}
+
+const EMERALD = "#5226c4";
+
+/** A colour swatch with a "Default" link; empty value = the built-in look */
+function ColourField({ label, value, fallback, onChange }: { label: string; value?: string; fallback: string; onChange: (v: string | undefined) => void }) {
+  return (
+    <div>
+      <span className="mb-1 block text-xs font-semibold text-aura-muted">{label}</span>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          value={value ?? fallback}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label={label}
+          className="h-9 w-12 cursor-pointer rounded-md border border-black/10 bg-white p-1"
+        />
+        {value && (
+          <button type="button" onClick={() => onChange(undefined)} className="text-xs font-semibold text-aura-emerald hover:underline">
+            Default
+          </button>
+        )}
+      </div>
     </div>
   );
 }

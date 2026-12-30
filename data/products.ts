@@ -192,6 +192,27 @@ export interface Banner {
   /** Category used for the image fallback tile */
   category: CategoryId;
   active?: boolean;
+  /** Hero banners: the small tag above the headline. Not set = the default tag, "" = no tag */
+  badge?: string;
+  /** Picture that fills the whole banner background (the colour shows while it loads) */
+  bgImage?: string;
+  /** Space inside each picture's frame, in px (0 = picture fills the frame) */
+  imgPadding?: number;
+  /** Space between the pictures and the banner's edges, in px (not set = the default) */
+  imgMargin?: number;
+  /** false = no border and no shadow on the pictures (older setting) */
+  imgFrame?: boolean;
+  /** Border around each picture, in px (not set = 4) */
+  frameWidth?: number;
+  /** Border colour, #rrggbb (not set = soft white) */
+  frameColor?: string;
+  /** Shadow under the pictures (default on) */
+  imgShadow?: boolean;
+  /** Colour behind a picture when it has padding, #rrggbb */
+  imgBg?: string;
+  /** Colours of the small tag, #rrggbb */
+  badgeBg?: string;
+  badgeText?: string;
 }
 
 export interface Sections {
@@ -793,6 +814,14 @@ export function normalizeContent(raw: unknown): StoreContent {
     images: ids(x?.images).slice(0, 2),
     category: str(x?.category, 60),
     active: x?.active !== false,
+    ...(typeof x?.badge === "string" ? { badge: str(x.badge, 40) } : {}),
+    ...(/^(\/|https:\/\/)/.test(str(x?.bgImage, 300)) ? { bgImage: str(x.bgImage, 300).replace(/["()\\\s]/g, "") } : {}),
+    ...(typeof x?.imgPadding === "number" ? { imgPadding: Math.round(num(x.imgPadding, 0, BANNER_PAD_MAX)) } : {}),
+    ...(typeof x?.imgMargin === "number" ? { imgMargin: Math.round(num(x.imgMargin, 0, BANNER_MARGIN_MAX)) } : {}),
+    ...(x?.imgFrame === false ? { imgFrame: false } : {}),
+    ...(typeof x?.frameWidth === "number" ? { frameWidth: Math.round(num(x.frameWidth, 0, BANNER_FRAME_MAX)) } : {}),
+    ...(x?.imgShadow === false ? { imgShadow: false } : {}),
+    ...Object.fromEntries((["frameColor", "imgBg", "badgeBg", "badgeText"] as const).filter((k) => HEX_COLOUR.test(str(x?.[k], 7))).map((k) => [k, str(x[k], 7)])),
   });
   const group = (g: BannerGroup) => (Array.isArray(b[g]) ? (b[g] as unknown[]).map(banner) : []);
 
@@ -872,3 +901,40 @@ export function normalizeInventory(raw: unknown): Inventory {
     for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (k.length <= 140) out[k] = Math.round(num(v, 0, 1_000_000));
   return out;
 }
+
+/** The small tag on a hero banner: the admin's text, or the default for its position */
+export const heroBadge = (b: Banner, i: number) => (b.badge !== undefined ? b.badge : i === 0 ? "New season edit" : `Only at ${brand.name}`);
+
+/** The small tag for any banner group (only hero banners have a default) */
+export const bannerBadge = (b: Banner, i: number, group: BannerGroup) => (group === "hero" ? heroBadge(b, i) : b.badge ?? "");
+
+export const BANNER_PAD_MAX = 40;
+export const BANNER_FRAME_MAX = 12;
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+export const BANNER_MARGIN_MAX = 60;
+
+/** Inline styles for a banner's background picture */
+export const bannerBgStyle = (b: Banner): { backgroundImage?: string; backgroundSize?: string; backgroundPosition?: string } =>
+  b.bgImage ? { backgroundImage: `url("${b.bgImage}")`, backgroundSize: "cover", backgroundPosition: "center" } : {};
+
+/** Inline styles for the box that holds a banner's pictures (space from the banner's edges) */
+export const bannerImgBoxStyle = (b: Banner): { padding?: string } => (b.imgMargin !== undefined ? { padding: `${b.imgMargin}px` } : {});
+
+/** Inline styles for one banner picture: space inside it, its border and its shadow */
+export const bannerImgStyle = (b: Banner): { padding?: string; background?: string; boxShadow: string } => {
+  const off = b.imgFrame === false;
+  const w = off ? 0 : b.frameWidth ?? 4;
+  const shadow = off || b.imgShadow === false ? "" : "0 18px 30px -12px rgba(0,0,0,.28)";
+  const ring = w ? `0 0 0 ${w}px ${b.frameColor ?? "rgba(255,255,255,.7)"}` : "";
+  return {
+    ...(b.imgPadding ? { padding: `${b.imgPadding}px`, background: b.imgBg ?? "rgba(255,255,255,.75)" } : {}),
+    boxShadow: [ring, shadow].filter(Boolean).join(", ") || "none",
+  };
+};
+
+/** Inline colours for the small tag (empty = the default look) */
+export const bannerBadgeStyle = (b: Banner): { background?: string; color?: string } => ({
+  ...(b.badgeBg ? { background: b.badgeBg } : {}),
+  ...(b.badgeText ? { color: b.badgeText } : {}),
+});
+

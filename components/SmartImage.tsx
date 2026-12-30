@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   Bath,
   Droplets,
@@ -41,6 +41,7 @@ interface SmartImageProps {
   eager?: boolean;
   /** "cover" fills the box and may crop; "contain" shows the whole picture */
   fit?: "cover" | "contain";
+  style?: CSSProperties;
 }
 
 /**
@@ -48,7 +49,7 @@ interface SmartImageProps {
  * to load, a pastel gradient tile with a category icon is shown instead.
  * Swap to `next/image` if you move photos to your own CDN / add domains.
  */
-export default function SmartImage({ src, alt, category, className = "", iconClassName = "h-1/3 w-1/3", eager, fit = "cover" }: SmartImageProps) {
+export default function SmartImage({ src, alt, category, className = "", iconClassName = "h-1/3 w-1/3", eager, fit = "cover", style }: SmartImageProps) {
   const [failed, setFailed] = useState(!src);
   const [lastSrc, setLastSrc] = useState(src);
   if (src !== lastSrc) {
@@ -65,6 +66,7 @@ export default function SmartImage({ src, alt, category, className = "", iconCla
         role="img"
         aria-label={alt}
         className={`grid place-items-center bg-gradient-to-br ${fb.tone} ${className}`}
+        style={style}
       >
         <Icon className={`${iconClassName} opacity-80`} strokeWidth={1.4} />
       </div>
@@ -79,6 +81,7 @@ export default function SmartImage({ src, alt, category, className = "", iconCla
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       onError={() => setFailed(true)}
+      style={style}
       className={`${fit === "contain" ? "object-contain" : "object-cover"} ${className}`}
     />
   );

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, CornerDownRight, Palette, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, CornerDownRight, Palette, Plus, Sparkles, Trash2 } from "lucide-react";
 import { clone, uniqueId, useAdmin } from "@/components/admin/AdminContext";
 import { Button, Field, IconButton, ImageDrop, Modal, TintPicker, Toggle, inputCls } from "@/components/admin/ui";
 import { SUGGESTED_CATEGORIES, applyPresets, planPresets } from "@/data/category-presets";
 import { applyIcons, planIcons } from "@/data/category-icons";
+import SmartImage from "@/components/SmartImage";
 import { SUBNAV_CATEGORY_COUNT, TINTS, slugify, type Category, type StoreContent } from "@/data/products";
 
 /** Comparable form of a name: case, "&"/"and", punctuation and simple plurals don't matter ("Face Serum" = "face serums") */
@@ -29,6 +30,15 @@ export default function CategoriesView() {
   const [newLabel, setNewLabel] = useState("");
   const [newParent, setNewParent] = useState("");
   const [subDraft, setSubDraft] = useState<Record<string, string>>({});
+  /** Main categories whose details (picture, colour, subcategories) are open */
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggleOpen = (id: string, force?: boolean) =>
+    setOpen((cur) => {
+      const n = new Set(cur);
+      if (force ?? !n.has(id)) n.add(id);
+      else n.delete(id);
+      return n;
+    });
   const cats = content.categories;
   const tops = cats.filter((c) => !c.parent);
 
@@ -46,7 +56,9 @@ export default function CategoriesView() {
   const [flash, setFlash] = useState("");
   const jumpTo = (id: string) => {
     setFlash(id);
-    document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const parent = cats.find((c) => c.id === id)?.parent;
+    if (parent) toggleOpen(parent, true);
+    setTimeout(() => document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
     setTimeout(() => setFlash(""), 1800);
   };
 
@@ -201,126 +213,173 @@ export default function CategoriesView() {
         </Button>
       </form>
 
-      <ul className="space-y-3">
-        {tops.map((c) => {
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-aura-ink">{tops.length} main categories</p>
+        <div className="flex gap-1 text-sm">
+          <button type="button" onClick={() => setOpen(new Set(tops.map((t) => t.id)))} className="rounded-md px-2 py-1 font-semibold text-aura-emerald hover:bg-aura-canvas">
+            Expand all
+          </button>
+          <button type="button" onClick={() => setOpen(new Set())} className="rounded-md px-2 py-1 font-semibold text-aura-emerald hover:bg-aura-canvas">
+            Collapse all
+          </button>
+        </div>
+      </div>
+
+      <ul className="divide-y divide-aura-line overflow-hidden rounded-xl border border-aura-line bg-white">
+        {tops.map((c, i) => {
           const n = total(c.id);
           const subs = subsOf(c.id);
+          const isOpen = open.has(c.id);
+          const offShop = !c.hidden && isEmptyOnShop(c) && !content.settings.showEmptyCategories;
           return (
-            <li key={c.id} id={`cat-${c.id}`} className={`rounded-lg border bg-white p-4 transition ${flash === c.id ? "border-aura-emerald ring-4 ring-aura-emerald/20" : "border-black/5"} ${c.hidden ? "opacity-70" : ""}`}>
-              <div className="grid items-start gap-4 sm:grid-cols-[112px_1fr_auto]">
-                <div className={`rounded-lg p-1 ${c.tint}`}>
-                  <ImageDrop value={c.image} onChange={(v) => set(c.id, { image: v })} category={c.id} compact label={c.label} className="aspect-[5/4]" />
+            <li key={c.id} id={`cat-${c.id}`} className={`transition ${flash === c.id ? "bg-aura-emerald/5 ring-2 ring-inset ring-aura-emerald/40" : ""}`}>
+              {/* one compact row per main category */}
+              <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:flex-nowrap ${c.hidden ? "opacity-60" : ""}`}>
+                <button
+                  type="button"
+                  onClick={() => toggleOpen(c.id)}
+                  aria-expanded={isOpen}
+                  aria-label={`${isOpen ? "Close" : "Open"} ${c.label}`}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-aura-muted hover:bg-aura-canvas hover:text-aura-ink"
+                >
+                  <ChevronRight className={`h-4 w-4 transition ${isOpen ? "rotate-90" : ""}`} />
+                </button>
+                <span className="w-5 shrink-0 text-right text-xs tabular-nums text-aura-muted">{i + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => toggleOpen(c.id, true)}
+                  title="Change picture or colour"
+                  className={`relative h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-black/5 ${c.tint}`}
+                >
+                  <span className="absolute inset-0 grid place-items-center p-[22%]">
+                    <SmartImage src={c.image} alt="" category={c.id} fit="contain" iconClassName="h-1/2 w-1/2" className="h-full w-full" />
+                  </span>
+                </button>
+                <div className="min-w-0 flex-1 basis-40">
+                  <input
+                    className={`${inputCls} h-9`}
+                    value={c.label}
+                    onChange={(e) => set(c.id, { label: e.target.value })}
+                    maxLength={60}
+                    aria-label={`Name of ${c.label}`}
+                  />
+                  {duplicateOf(c.label, undefined, c.id) && <span className="mt-1 block text-xs font-semibold text-red-600">Another main category already has this name</span>}
                 </div>
-                <div className="grid gap-3 md:grid-cols-[1fr_auto]">
-                  <Field
-                    label="Name"
-                    hint={
-                      <>
-                        {n} product{n === 1 ? "" : "s"} · {subs.length} subcategor{subs.length === 1 ? "y" : "ies"}
-                        {!c.hidden && isEmptyOnShop(c) && <span className="text-amber-700"> · not on the shop until it has live products</span>}
-                      </>
-                    }
-                  >
-                    <input className={inputCls} value={c.label} onChange={(e) => set(c.id, { label: e.target.value })} maxLength={60} />
-                    {duplicateOf(c.label, undefined, c.id) && <span className="mt-1 block text-xs font-semibold text-red-600">Another main category already has this name</span>}
-                  </Field>
-                  <div>
-                    <span className="mb-1.5 block text-sm font-semibold text-aura-ink">Tile colour</span>
-                    <TintPicker value={c.tint} onChange={(v) => set(c.id, { tint: v })} />
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 sm:flex-col sm:items-end">
+                <button
+                  type="button"
+                  onClick={() => toggleOpen(c.id)}
+                  className="w-36 shrink-0 text-left text-xs leading-4 text-aura-muted hover:text-aura-ink"
+                >
+                  {n} product{n === 1 ? "" : "s"} · {subs.length} sub{subs.length === 1 ? "" : "s"}
+                  {offShop && <span className="block text-amber-700">Not on shop yet</span>}
+                </button>
+                <div className="ml-auto flex shrink-0 items-center gap-1">
                   <Toggle label={`Show ${c.label}`} checked={!c.hidden} onChange={(v) => set(c.id, { hidden: !v })} onLabel="Shown" offLabel="Hidden" />
-                  <div className="ml-auto flex sm:ml-0">
-                    {arrows(c)}
-                    {deleteButton(c)}
-                  </div>
-                  {(own.get(c.id) ?? 0) > 0 && (
-                    <button onClick={() => go("products")} className="hidden text-[11px] text-aura-muted hover:text-aura-emerald sm:block">
-                      Has products, can&rsquo;t delete
-                    </button>
-                  )}
+                  {arrows(c)}
+                  {deleteButton(c)}
                 </div>
               </div>
 
-              {/* Subcategories */}
-              <div className="mt-4 rounded-lg bg-aura-canvas p-3">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-aura-muted">Subcategories</p>
-                {subs.length === 0 && <p className="mb-2 text-sm text-aura-muted">None yet.</p>}
-                <ul className="space-y-2">
-                  {subs.map((s) => {
-                    const sn = own.get(s.id) ?? 0;
-                    return (
-                      <li key={s.id} id={`cat-${s.id}`} className={`grid items-center gap-2 rounded-md bg-white p-2 transition sm:grid-cols-[minmax(0,1fr)_170px_auto] ${flash === s.id ? "ring-4 ring-aura-emerald/30" : ""} ${s.hidden ? "opacity-70" : ""}`}>
-                        <div className="flex min-w-0 items-center gap-2">
-                          <CornerDownRight className="h-4 w-4 shrink-0 text-aura-muted" />
-                          <input
-                            className={`${inputCls} h-9`}
-                            value={s.label}
-                            onChange={(e) => set(s.id, { label: e.target.value })}
-                            maxLength={60}
-                            aria-label={`Name of subcategory ${s.label}`}
-                          />
-                          <span className="hidden w-16 shrink-0 text-right text-xs text-aura-muted md:block">
-                            {sn} product{sn === 1 ? "" : "s"}
-                          </span>
-                        </div>
-                        {duplicateOf(s.label, s.parent, s.id) && (
-                          <span className="text-xs font-semibold text-red-600 sm:col-span-3">“{s.label}” is already in {c.label} — rename or delete one</span>
-                        )}
-                        <select className={`${inputCls} h-9 text-sm`} value={s.parent} onChange={(e) => setParent(s.id, e.target.value)} aria-label={`Move ${s.label} to`}>
-                          {tops.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              In {t.label}
-                            </option>
-                          ))}
-                          <option value="">Make it a main category</option>
-                        </select>
-                        <div className="flex items-center justify-end gap-1">
-                          <Toggle label={`Show ${s.label}`} checked={!s.hidden} onChange={(v) => set(s.id, { hidden: !v })} onLabel="Shown" offLabel="Hidden" />
-                          {arrows(s)}
-                          {deleteButton(s)}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <form
-                  className="mt-2 flex items-start gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    add(subDraft[c.id] ?? "", c.id);
-                    setSubDraft({ ...subDraft, [c.id]: "" });
-                  }}
-                >
-                  <NameSuggest
-                    small
-                    value={subDraft[c.id] ?? ""}
-                    onChange={(v) => setSubDraft({ ...subDraft, [c.id]: v })}
-                    cats={cats}
-                    parent={c.id}
-                    onPick={jumpTo}
-                    placeholder={`New subcategory in ${c.label}`}
-                  />
-                  <Button type="submit" variant="outline" className="h-9 shrink-0" disabled={!(subDraft[c.id] ?? "").trim() || !!duplicateOf(subDraft[c.id] ?? "", c.id)}>
-                    <Plus className="h-4 w-4" /> Add
-                  </Button>
-                </form>
-              </div>
-              {subs.length === 0 && tops.length > 1 && (
-                <label className="mt-3 flex items-center gap-2 text-xs text-aura-muted">
-                  Or make this a subcategory of
-                  <select className="h-8 rounded-md border border-black/10 bg-white px-2 text-xs" value="" onChange={(e) => e.target.value && setParent(c.id, e.target.value)}>
-                    <option value="">choose…</option>
-                    {tops
-                      .filter((t) => t.id !== c.id)
-                      .map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.label}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+              {isOpen && (
+                <div className="space-y-4 border-t border-aura-line bg-aura-canvas/60 px-4 py-4 sm:pl-[92px]">
+                  <div className="flex flex-wrap items-start gap-5">
+                    <div className={`w-28 rounded-lg p-1 ${c.tint}`}>
+                      <ImageDrop value={c.image} onChange={(v) => set(c.id, { image: v })} category={c.id} compact label={c.label} className="aspect-square" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="mb-1.5 block text-sm font-semibold text-aura-ink">Tile colour</span>
+                      <TintPicker value={c.tint} onChange={(v) => set(c.id, { tint: v })} />
+                      {(own.get(c.id) ?? 0) > 0 && (
+                        <button type="button" onClick={() => go("products")} className="mt-2 block text-xs text-aura-muted hover:text-aura-emerald">
+                          Has products, so it can&rsquo;t be deleted. Open Products
+                        </button>
+                      )}
+                      {subs.length === 0 && tops.length > 1 && (
+                        <label className="mt-3 flex items-center gap-2 text-xs text-aura-muted">
+                          Or make this a subcategory of
+                          <select className="h-8 rounded-md border border-black/10 bg-white px-2 text-xs" value="" onChange={(e) => e.target.value && setParent(c.id, e.target.value)}>
+                            <option value="">choose…</option>
+                            {tops
+                              .filter((t) => t.id !== c.id)
+                              .map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.label}
+                                </option>
+                              ))}
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-aura-muted">Subcategories</p>
+                    {subs.length === 0 && <p className="mb-2 text-sm text-aura-muted">None yet.</p>}
+                    <ul className="divide-y divide-aura-line overflow-hidden rounded-lg border border-aura-line bg-white">
+                      {subs.map((s) => {
+                        const sn = own.get(s.id) ?? 0;
+                        return (
+                          <li
+                            key={s.id}
+                            id={`cat-${s.id}`}
+                            className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-2 py-1.5 transition sm:grid-cols-[auto_minmax(0,1fr)_72px_170px_auto] ${flash === s.id ? "bg-aura-emerald/5 ring-2 ring-inset ring-aura-emerald/40" : ""} ${s.hidden ? "opacity-60" : ""}`}
+                          >
+                            <CornerDownRight className="h-4 w-4 shrink-0 text-aura-muted" />
+                            <div className="min-w-0">
+                              <input
+                                className={`${inputCls} h-8 text-sm`}
+                                value={s.label}
+                                onChange={(e) => set(s.id, { label: e.target.value })}
+                                maxLength={60}
+                                aria-label={`Name of subcategory ${s.label}`}
+                              />
+                              {duplicateOf(s.label, s.parent, s.id) && (
+                                <span className="mt-1 block text-xs font-semibold text-red-600">&ldquo;{s.label}&rdquo; is already in {c.label}. Rename or delete one</span>
+                              )}
+                            </div>
+                            <span className="col-start-2 text-xs text-aura-muted sm:col-start-auto sm:text-right">
+                              {sn} product{sn === 1 ? "" : "s"}
+                            </span>
+                            <select className={`${inputCls} col-start-2 h-8 text-xs sm:col-start-auto`} value={s.parent} onChange={(e) => setParent(s.id, e.target.value)} aria-label={`Move ${s.label} to`}>
+                              {tops.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  In {t.label}
+                                </option>
+                              ))}
+                              <option value="">Make it a main category</option>
+                            </select>
+                            <div className="col-start-2 flex items-center justify-end gap-1 sm:col-start-auto">
+                              <Toggle label={`Show ${s.label}`} checked={!s.hidden} onChange={(v) => set(s.id, { hidden: !v })} onLabel="Shown" offLabel="Hidden" />
+                              {arrows(s)}
+                              {deleteButton(s)}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <form
+                      className="mt-2 flex items-start gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        add(subDraft[c.id] ?? "", c.id);
+                        setSubDraft({ ...subDraft, [c.id]: "" });
+                      }}
+                    >
+                      <NameSuggest
+                        small
+                        value={subDraft[c.id] ?? ""}
+                        onChange={(v) => setSubDraft({ ...subDraft, [c.id]: v })}
+                        cats={cats}
+                        parent={c.id}
+                        onPick={jumpTo}
+                        placeholder={`New subcategory in ${c.label}`}
+                      />
+                      <Button type="submit" variant="outline" className="h-9 shrink-0" disabled={!(subDraft[c.id] ?? "").trim() || !!duplicateOf(subDraft[c.id] ?? "", c.id)}>
+                        <Plus className="h-4 w-4" /> Add
+                      </Button>
+                    </form>
+                  </div>
+                </div>
               )}
             </li>
           );

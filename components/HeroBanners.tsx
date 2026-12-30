@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
-import type { Banner } from "@/data/products";
+import { bannerBgStyle, bannerImgBoxStyle, bannerImgStyle, bannerBadgeStyle, heroBadge, type Banner } from "@/data/products";
 
 export default function HeroBanners({ banners: heroBanners }: { banners: Banner[] }) {
   if (!heroBanners.length) return null;
@@ -10,15 +10,22 @@ export default function HeroBanners({ banners: heroBanners }: { banners: Banner[
         <article
           key={b.id}
           className={`group relative flex min-h-[240px] items-center overflow-hidden rounded-xl ${b.bg} p-6 sm:min-h-[280px] sm:p-8`}
+          style={bannerBgStyle(b)}
         >
-          {/* soft decorative circle */}
-          <span className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/35" />
-          <span className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/25" />
+          {/* soft decorative circles, only on plain colour backgrounds */}
+          {!b.bgImage && (
+            <>
+              <span className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/35" />
+              <span className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/25" />
+            </>
+          )}
 
           <div className="relative z-10 max-w-[58%] sm:max-w-[52%]">
-            <span className="mb-3 inline-block rounded-full bg-white/70 px-3 py-1 text-[11px] font-semibold text-aura-emerald">
-              {i === 0 ? "New season edit" : "Only at AURA"}
-            </span>
+            {heroBadge(b, i).trim() && (
+              <span className="mb-3 inline-block rounded-full bg-white/70 px-3 py-1 text-[11px] font-semibold text-aura-emerald" style={bannerBadgeStyle(b)}>
+                {heroBadge(b, i)}
+              </span>
+            )}
             <h2 className="font-display text-2xl font-bold leading-[1.1] text-aura-ink [text-wrap:balance] sm:text-[32px]">
               {b.title}
             </h2>
@@ -31,19 +38,21 @@ export default function HeroBanners({ banners: heroBanners }: { banners: Banner[
             </a>
           </div>
 
-          <div className="absolute bottom-0 right-0 top-0 flex w-[46%] items-end justify-end gap-2 p-4 sm:w-[48%] sm:p-6">
+          <div className="absolute bottom-0 right-0 top-0 flex w-[46%] items-end justify-end gap-2 p-4 sm:w-[48%] sm:p-6" style={bannerImgBoxStyle(b)}>
             <SmartImage
               src={b.images[1]}
               alt=""
               category={b.category}
-              className="mb-6 hidden h-[58%] w-[42%] rounded-lg shadow-xl ring-4 ring-white/70 sm:block"
+              className={`mb-6 hidden h-[58%] w-[42%] rounded-lg sm:block`}
+              style={bannerImgStyle(b)}
             />
             <SmartImage
               src={b.images[0]}
               alt={b.title}
               category={b.category}
               eager
-              className="h-[78%] w-full rounded-lg shadow-xl ring-4 ring-white/70 transition duration-500 group-hover:-translate-y-1 sm:w-[54%]"
+              className={`h-[78%] w-full rounded-lg transition duration-500 group-hover:-translate-y-1 sm:w-[54%]`}
+              style={bannerImgStyle(b)}
             />
           </div>
         </article>

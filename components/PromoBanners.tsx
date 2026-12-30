@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import SectionHeader from "@/components/SectionHeader";
-import type { Banner } from "@/data/products";
+import { bannerBadgeStyle, bannerBgStyle, bannerImgBoxStyle, bannerImgStyle, type Banner } from "@/data/products";
 
 type Variant = "mini" | "wide" | "exclusive";
 
@@ -39,10 +39,16 @@ function BannerCard({ banner: b, variant }: { banner: Banner; variant: Variant }
       className={`group relative flex items-center overflow-hidden rounded-xl ${b.bg} ${
         mini ? "min-h-[150px] p-5" : "min-h-[200px] p-6 sm:p-8"
       } transition hover:shadow-xl hover:shadow-black/5`}
+      style={bannerBgStyle(b)}
     >
-      <span className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/40" />
+      {!b.bgImage && <span className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/40" />}
 
       <div className={`relative z-10 ${mini ? "max-w-[56%]" : "max-w-[55%]"}`}>
+        {b.badge?.trim() && (
+          <span className="mb-2 inline-block rounded-full bg-white/70 px-3 py-1 text-[11px] font-semibold text-aura-emerald" style={bannerBadgeStyle(b)}>
+            {b.badge}
+          </span>
+        )}
         <h3
           className={`font-display font-bold leading-[1.15] text-aura-ink [text-wrap:balance] ${
             mini ? "text-lg sm:text-xl" : "text-xl sm:text-[26px]"
@@ -62,20 +68,22 @@ function BannerCard({ banner: b, variant }: { banner: Banner; variant: Variant }
         </span>
       </div>
 
-      <div className={`absolute inset-y-0 right-0 flex items-center justify-end gap-2 ${mini ? "w-[44%] p-3" : "w-[44%] p-5"}`}>
+      <div className={`absolute inset-y-0 right-0 flex items-center justify-end gap-2 ${mini ? "w-[44%] p-3" : "w-[44%] p-5"}`} style={bannerImgBoxStyle(b)}>
         {variant === "exclusive" && b.images[1] && (
           <SmartImage
             src={b.images[1]}
             alt=""
             category={b.category}
-            className="hidden h-[55%] w-[44%] self-end rounded-lg shadow-lg ring-4 ring-white/60 sm:block"
+            className={`hidden h-[55%] w-[44%] self-end rounded-lg sm:block`}
+            style={bannerImgStyle(b)}
           />
         )}
         <SmartImage
           src={b.images[0]}
           alt=""
           category={b.category}
-          className={`rounded-lg shadow-lg ring-4 ring-white/60 transition duration-500 group-hover:scale-[1.03] ${
+          style={bannerImgStyle(b)}
+          className={`rounded-lg transition duration-500 group-hover:scale-[1.03] ${
             mini ? "h-[82%] w-full" : variant === "exclusive" ? "h-[80%] w-full sm:w-[56%]" : "h-[82%] w-full"
           }`}
         />
