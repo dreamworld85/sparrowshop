@@ -13,8 +13,6 @@ import {
   discountPercent,
   parentCategory,
   rootCategoryId,
-  subcategoriesOf,
-  topCategories,
   isColourOption,
   offerFor,
   totalStock,
@@ -192,8 +190,6 @@ export default function ProductListing({ initial }: { initial: ListingParams }) 
   };
 
   // chips: main categories, or — inside one category — that category and its subcategories
-  const focus = category.length === 1 ? rootCategoryId(cats, category[0]) : "";
-  const chipCats = focus && subcategoriesOf(cats, focus).length ? [cats.find((c) => c.id === focus)!, ...subcategoriesOf(cats, focus)] : topCategories(cats);
 
   const heading = q ? `Results for “${q}”` : category.length === 1 ? labelFor(category[0]) : "All products";
 
@@ -330,31 +326,6 @@ export default function ProductListing({ initial }: { initial: ListingParams }) 
           </>
         )}
       </nav>
-
-      {/* quick category chips */}
-      <div className="no-scrollbar -mx-3 mb-4 flex gap-2 overflow-x-auto px-3 sm:mx-0 sm:px-0">
-        <button
-          onClick={() => setCategory([])}
-          className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${
-            !category.length ? "border-aura-emerald bg-aura-emerald text-white" : "border-black/10 bg-white text-aura-ink"
-          }`}
-        >
-          All
-        </button>
-        {chipCats.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => setCategory(category.length === 1 && category[0] === c.id && !c.parent ? [] : [c.id])}
-            className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${
-              category.length === 1 && category[0] === c.id
-                ? "border-aura-emerald bg-aura-emerald text-white"
-                : "border-black/10 bg-white text-aura-ink hover:border-aura-emerald/40"
-            }`}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* desktop filters */}
