@@ -23,6 +23,14 @@ export const CATEGORY_ICONS: IconPreset[] = [
   { id: "books-stationery", label: "Books & Stationery", icon: "/category-icons/books-stationery.svg", match: /book|stationery|copybook|notebook/i },
   { id: "gifts", label: "Gifts", icon: "/category-icons/gifts.svg", match: /gift|hamper/i },
   { id: "home-living", label: "Home & Living", icon: "/category-icons/home-living.svg", match: /home ?(and|&) ?living|daily essential|household/i },
+  { id: "skincare", label: "Skincare", icon: "/category-icons/skincare.svg", match: /skin|face|serum|beauty|cosmetic|moisturi/i },
+  { id: "bags", label: "Bags", icon: "/category-icons/bags.svg", match: /\bbags?\b|tote|handbag|wallet|purse/i },
+  { id: "apparel", label: "Fashion", icon: "/category-icons/apparel.svg", match: /dress|apparel|clothing|fashion|wear\b/i },
+  { id: "floor-mats-rugs", label: "Rugs & Mats", icon: "/category-icons/floor-mats-rugs.svg", match: /\brugs?\b|\bmats?\b|carpet|doormat/i },
+  { id: "bath-body", label: "Bath & Body", icon: "/category-icons/bath-body.svg", match: /bath|body|soap|shower/i },
+  { id: "wall-art-vases", label: "Wall Art", icon: "/category-icons/wall-art-vases.svg", match: /wall art|vase|frame|painting|poster/i },
+  { id: "bedding-linen", label: "Bedding & Linen", icon: "/category-icons/bedding-linen.svg", match: /bed|linen|pillow|cushion|blanket/i },
+  { id: "jewellery", label: "Jewellery", icon: "/category-icons/jewellery.svg", match: /jewel|earring|necklace|bracelet|\bring\b|accessor/i },
 ];
 
 export const isIconSetImage = (src: string) => src.startsWith("/category-icons/");

@@ -245,6 +245,8 @@ export interface Settings {
   showOffersBox: boolean;
   /** Product page: show the "Delivery" box (pincode check, charge, COD, returns) */
   showDeliveryBox: boolean;
+  /** Shop: list main categories that have no live products yet */
+  showEmptyCategories: boolean;
 }
 
 export interface StoreContent {
@@ -360,6 +362,7 @@ export const DEFAULT_SETTINGS: Settings = {
   signInAlerts: true,
   showOffersBox: true,
   showDeliveryBox: true,
+  showEmptyCategories: false,
 };
 
 export const INDIAN_STATES = [
@@ -626,9 +629,11 @@ export function toStorefront(c: StoreContent, inventory: Inventory): Storefront 
       delete shop.customHtml;
       return { ...shop, stock: Object.fromEntries(keys.map((k) => [k, Math.max(0, inventory[k] ?? 0)])) };
     });
-  // empty categories stay off the shop until they have products
+  // empty categories stay off the shop until they have products, unless the admin chose to list empty main categories
   const used = new Set(products.map((p) => p.category));
-  const categories = shown.filter((x) => used.has(x.id) || shown.some((s) => s.parent === x.id && used.has(s.id)));
+  const categories = shown.filter(
+    (x) => used.has(x.id) || shown.some((s) => s.parent === x.id && used.has(s.id)) || (c.settings.showEmptyCategories && !x.parent)
+  );
   const productById = new Map(products.map((p) => [p.id, p]));
   const pick = (ids: string[]) => ids.map((id) => productById.get(id)).filter((p): p is ShopProduct => !!p);
   const banners = Object.fromEntries(
@@ -825,6 +830,7 @@ export function normalizeContent(raw: unknown): StoreContent {
     signInAlerts: st.signInAlerts !== false,
     showOffersBox: st.showOffersBox !== false,
     showDeliveryBox: st.showDeliveryBox !== false,
+    showEmptyCategories: st.showEmptyCategories === true,
   };
 
   return {

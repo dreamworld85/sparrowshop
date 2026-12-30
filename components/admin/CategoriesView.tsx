@@ -158,8 +158,21 @@ export default function CategoriesView() {
         <p className="text-sm text-aura-muted">
           {tops.length} categories · {cats.length - tops.length} subcategories. The order here is the order on the shop. The first {SUBNAV_CATEGORY_COUNT}{" "}
           categories also appear in the menu bar; the rest go under “More”. Categories without live products stay hidden on the shop until they have
-          some.
+          some, unless the switch below is on.
         </p>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-aura-line bg-white p-4">
+        <div>
+          <p className="text-sm font-semibold text-aura-ink">Show categories with no products yet</p>
+          <p className="text-xs text-aura-muted">Lists every shown main category on the shop and in the menu, even before it has live products.</p>
+        </div>
+        <Toggle
+          label="Show empty categories"
+          checked={content.settings.showEmptyCategories}
+          onChange={(v) => update((d) => void (d.settings.showEmptyCategories = v))}
+          onLabel="On"
+          offLabel="Off"
+        />
       </div>
 
       <form

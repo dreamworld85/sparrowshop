@@ -9,7 +9,7 @@ import { useStore } from "@/context/StoreContext";
 import { topCategories } from "@/data/products";
 
 /** Up to this many categories are spread evenly across the row on computers; more scroll */
-const SPREAD_MAX = 8;
+const SPREAD_MAX = 12;
 
 /**
  * "Shop by category": small round tiles. On computers up to 8 categories are
@@ -52,9 +52,9 @@ export default function CategoryStrip({ active }: { active?: string }) {
         style={spread ? ({ "--cols": tiles.length } as CSSProperties) : undefined}
         className={`no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto scroll-smooth px-4 pb-1 sm:gap-6 lg:mx-0 lg:px-0 ${
           spread
-            ? // 6–8 fill the row edge to edge; fewer line up from the left under the heading
+            ? // 6–12 fill the row edge to edge; fewer line up from the left under the heading
               `lg:grid lg:overflow-visible ${
-                tiles.length >= 6 ? "lg:grid-cols-[repeat(var(--cols),minmax(0,170px))] lg:justify-between lg:gap-4" : "lg:grid-cols-[repeat(var(--cols),120px)] lg:justify-start lg:gap-10"
+                tiles.length >= 6 ? "lg:grid-cols-[repeat(var(--cols),minmax(0,112px))] lg:justify-between lg:gap-3" : "lg:grid-cols-[repeat(var(--cols),96px)] lg:justify-start lg:gap-8"
               }`
             : "lg:gap-8 lg:scroll-px-0"
         }`}
@@ -62,14 +62,14 @@ export default function CategoryStrip({ active }: { active?: string }) {
         {tiles.map((c) => {
           const on = active === c.id;
           return (
-            <li key={c.id} className={`w-[72px] shrink-0 snap-start sm:w-[88px] ${spread ? "lg:flex lg:w-auto lg:justify-center" : ""}`}>
+            <li key={c.id} className={`w-[64px] shrink-0 snap-start sm:w-[72px] ${spread ? "lg:flex lg:w-auto lg:justify-center" : ""}`}>
               <Link
                 href={`/products?category=${encodeURIComponent(c.id)}`}
                 aria-current={on ? "page" : undefined}
-                className="group flex w-full flex-col items-center gap-2.5 text-center lg:w-[104px]"
+                className="group flex w-full flex-col items-center gap-2 text-center lg:w-[76px]"
               >
                 <span
-                  className={`relative grid aspect-square w-full place-items-center overflow-hidden rounded-full ${c.tint} transition duration-200 group-hover:-translate-y-1 group-hover:shadow-lg ${
+                  className={`relative grid aspect-square w-full place-items-center overflow-hidden rounded-full ${c.tint} transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md ${
                     on ? "ring-2 ring-aura-emerald ring-offset-2" : "ring-1 ring-black/5"
                   }`}
                 >
@@ -86,7 +86,7 @@ export default function CategoryStrip({ active }: { active?: string }) {
                   </span>
                 </span>
                 <span
-                  className={`line-clamp-2 text-[11.5px] leading-tight sm:text-[13px] ${
+                  className={`line-clamp-2 text-[11px] leading-tight sm:text-[12px] ${
                     on ? "font-bold text-aura-emerald" : "font-medium text-aura-ink/80 group-hover:text-aura-emerald"
                   }`}
                 >
