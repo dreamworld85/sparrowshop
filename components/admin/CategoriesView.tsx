@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, CornerDownRight, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CornerDownRight, Palette, Plus, Sparkles, Trash2 } from "lucide-react";
 import { clone, uniqueId, useAdmin } from "@/components/admin/AdminContext";
 import { Button, Field, IconButton, ImageDrop, Modal, TintPicker, Toggle, inputCls } from "@/components/admin/ui";
 import { SUGGESTED_CATEGORIES, applyPresets, planPresets } from "@/data/category-presets";
+import { applyIcons, planIcons } from "@/data/category-icons";
 import { SUBNAV_CATEGORY_COUNT, TINTS, slugify, type Category, type StoreContent } from "@/data/products";
 
 /** Comparable form of a name: case, "&"/"and", punctuation and simple plurals don't matter ("Face Serum" = "face serums") */
@@ -24,6 +25,7 @@ const ordered = (cats: Category[]) => cats.filter((c) => !c.parent).flatMap((t) 
 export default function CategoriesView() {
   const { content, update, notify, ask, go } = useAdmin();
   const [suggest, setSuggest] = useState(false);
+  const [iconSet, setIconSet] = useState(false);
   const [newLabel, setNewLabel] = useState("");
   const [newParent, setNewParent] = useState("");
   const [subDraft, setSubDraft] = useState<Record<string, string>>({});
@@ -140,11 +142,17 @@ export default function CategoriesView() {
   return (
     <div className="space-y-5">
       {suggest && <SuggestedCategories onClose={() => setSuggest(false)} />}
+      {iconSet && <IconSetDialog onClose={() => setIconSet(false)} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-2xl font-bold text-aura-ink">Categories</h1>
-        <Button variant="outline" onClick={() => setSuggest(true)}>
-          <Sparkles className="h-4 w-4" /> Add suggested categories
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setIconSet(true)}>
+            <Palette className="h-4 w-4" /> Apply icon set
+          </Button>
+          <Button variant="outline" onClick={() => setSuggest(true)}>
+            <Sparkles className="h-4 w-4" /> Add suggested categories
+          </Button>
+        </div>
       </div>
       <div className="-mt-3">
         <p className="text-sm text-aura-muted">
@@ -525,5 +533,113 @@ function NameSuggest({
         </ul>
       )}
     </div>
+  );
+}
+
+/** One-click minimal icons for the category tiles */
+function IconSetDialog({ onClose }: { onClose: () => void }) {
+  const { content, update, notify } = useAdmin();
+  const [replacePhotos, setReplacePhotos] = useState(true);
+  const [tint, setTint] = useState("bg-[#f3eefc]");
+  const plan = planIcons(content.categories, replacePhotos);
+  const missing = plan.filter((i) => !i.matches.length && !i.keptPhoto.length);
+  const [create, setCreate] = useState<Set<string>>(() => new Set(missing.map((i) => i.preset.id)));
+  const updates = plan.reduce((n, i) => n + i.matches.length, 0);
+  const adds = missing.filter((i) => create.has(i.preset.id)).length;
+  const covered = new Set(plan.flatMap((i) => [...i.matches, ...i.keptPhoto].map((c) => c.id)));
+  const uncovered = content.categories.filter((c) => !c.parent && !covered.has(c.id));
+
+  const apply = () => {
+    const snapshot: StoreContent = clone(content);
+    update((d) => {
+      d.categories = applyIcons(d.categories, planIcons(d.categories, replacePhotos), create, tint);
+    });
+    notify(`Icons set on ${updates} categories` + (adds ? `, added ${adds} new` : ""), { undo: snapshot });
+    onClose();
+  };
+
+  return (
+    <Modal
+      title="Apply icon set"
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="accent" onClick={apply} disabled={!updates && !adds}>
+            {updates || adds ? "Apply" : "Nothing to change"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <p className="text-sm leading-6 text-aura-ink/80">
+          Minimal matching icons for the &ldquo;Shop by category&rdquo; tiles. Your categories are matched by name; nothing is renamed or deleted, and you can undo.
+        </p>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {plan.map(({ preset, matches, keptPhoto }) => {
+            const isNew = !matches.length && !keptPhoto.length;
+            const on = !isNew || create.has(preset.id);
+            return (
+              <li key={preset.id} className={`flex items-center gap-3 rounded-lg border p-3 ${on ? "border-aura-emerald/40 bg-white" : "border-aura-line bg-aura-canvas opacity-60"}`}>
+                <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-full border border-black/5 ${tint}`}>
+                  <img src={preset.icon} alt="" className="h-9 w-9" />
+                </span>
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="block font-semibold text-aura-ink">{preset.label}</span>
+                  <span className="block text-xs leading-5 text-aura-muted">
+                    {matches.length
+                      ? `Goes on: ${matches.map((m) => m.label).join(", ")}`
+                      : keptPhoto.length
+                        ? `Keeps the photo on ${keptPhoto.map((m) => m.label).join(", ")}`
+                        : "You don't have this category yet"}
+                  </span>
+                </span>
+                {isNew && (
+                  <label className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-aura-ink">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-aura-emerald"
+                      checked={create.has(preset.id)}
+                      onChange={() =>
+                        setCreate((cur) => {
+                          const n = new Set(cur);
+                          if (n.has(preset.id)) n.delete(preset.id);
+                          else n.add(preset.id);
+                          return n;
+                        })
+                      }
+                    />
+                    Add
+                  </label>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {uncovered.length > 0 && (
+          <p className="text-xs leading-5 text-aura-muted">
+            No matching icon, so these keep their tile as it is: {uncovered.map((c) => c.label).join(", ")}. For one consistent look, move their products into the
+            categories above, or hide them.
+          </p>
+        )}
+        <div className="space-y-3 rounded-lg bg-aura-canvas p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-aura-ink">Replace photos already on tiles</p>
+              <p className="text-xs text-aura-muted">Off keeps any tile photo you uploaded and only fills the rest.</p>
+            </div>
+            <Toggle label="Replace photos" checked={replacePhotos} onChange={setReplacePhotos} onLabel="On" offLabel="Off" />
+          </div>
+          <div>
+            <p className="mb-2 text-sm font-semibold text-aura-ink">Tile colour</p>
+            <TintPicker value={tint} onChange={setTint} />
+          </div>
+        </div>
+        <p className="text-xs text-aura-muted">New categories stay hidden on the shop until they have live products.</p>
+      </div>
+    </Modal>
   );
 }
