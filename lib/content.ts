@@ -1,4 +1,4 @@
-import { randomBytes } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import { normalizeContent, normalizeInventory, type Inventory, type StoreContent } from "@/data/products";
 import type { Customer, Order } from "@/data/orders";
 import { fileStorage } from "@/lib/storage/files";
@@ -25,6 +25,28 @@ export async function writeContent(next: unknown): Promise<StoreContent> {
   const clean = normalizeContent(next);
   await storage.writeContentRaw(clean);
   return clean;
+}
+
+/** Short fingerprint of the saved catalogue as stored: changes whenever anything in it changes */
+const fingerprint = (raw: unknown) => createHash("sha1").update(JSON.stringify(raw ?? null)).digest("hex").slice(0, 16);
+export async function readContentRev(): Promise<string> {
+  return fingerprint(await storage.readContentRaw());
+}
+
+let contentLock: Promise<unknown> = Promise.resolve();
+
+/**
+ * Saves only if the catalogue is still the version the admin page started from (`rev`), so an
+ * older admin tab can never overwrite newer changes. Saves run one at a time.
+ */
+export function writeContentIf(next: unknown, rev: string): Promise<{ ok: true; content: StoreContent; rev: string } | { ok: false }> {
+  const run = contentLock.then(async () => {
+    if ((await readContentRev()) !== rev) return { ok: false as const };
+    const content = await writeContent(next);
+    return { ok: true as const, content, rev: await readContentRev() };
+  });
+  contentLock = run.catch(() => undefined);
+  return run;
 }
 
 /* ---------- stock, orders, customers ---------- */

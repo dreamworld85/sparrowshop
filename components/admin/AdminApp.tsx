@@ -55,7 +55,7 @@ const NAV: { id: View; label: string; icon: typeof Package }[] = [
   { id: "settings", label: "Settings & payments", icon: Settings2 },
 ];
 
-type SaveState = "saved" | "dirty" | "saving" | "error";
+type SaveState = "saved" | "dirty" | "saving" | "error" | "conflict";
 interface Toast {
   id: number;
   message: string;
@@ -77,12 +77,15 @@ const readView = (): View => {
 
 export default function AdminApp({
   initial,
+  initialRev,
   initialInventory,
   defaultPassword,
   razorpay,
   services,
 }: {
   initial: StoreContent;
+  /** Fingerprint of the saved catalogue this page was loaded with */
+  initialRev: string;
   initialInventory: Inventory;
   defaultPassword: boolean;
   razorpay: AdminValue["razorpay"];
@@ -100,6 +103,11 @@ export default function AdminApp({
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [asking, setAsking] = useState<Ask | null>(null);
   const version = useRef(0);
+  const rev = useRef(initialRev);
+  const conflictRef = useRef(false);
+  useEffect(() => {
+    conflictRef.current = save === "conflict";
+  }, [save]);
   const toastId = useRef(1);
 
   /* ---------------- navigation ---------------- */
@@ -140,14 +148,20 @@ export default function AdminApp({
     try {
       const res = await fetch("/api/admin/content", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Content-Rev": rev.current },
         body: JSON.stringify(data),
       });
       if (res.status === 401) {
         window.location.href = "/admin/login";
         return;
       }
+      if (res.status === 409) {
+        // newer changes were saved elsewhere: never overwrite them
+        setSave("conflict");
+        return;
+      }
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Save failed");
+      rev.current = res.headers.get("X-Content-Rev") ?? rev.current;
       setSave(version.current === v ? "saved" : "dirty");
     } catch {
       setSave("error");
@@ -156,13 +170,14 @@ export default function AdminApp({
 
   useEffect(() => {
     if (save !== "dirty") return;
+    if (conflictRef.current) return setSave("conflict");
     const t = window.setTimeout(() => persist(content), 650);
     return () => window.clearTimeout(t);
   }, [content, save, persist]);
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (save !== "saved" || stockSave !== "saved") e.preventDefault();
+      if ((save !== "saved" && save !== "conflict") || stockSave !== "saved") e.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
@@ -265,7 +280,7 @@ export default function AdminApp({
             <span className="rounded-md bg-white/10 px-2 py-1 text-xs font-semibold text-white/80">Admin</span>
             <div className="ml-auto flex items-center gap-1 sm:gap-2">
               <SavePill
-                state={save === "error" || stockSave === "error" ? "error" : save === "saved" && stockSave === "saved" ? "saved" : "saving"}
+                state={save === "conflict" ? "conflict" : save === "error" || stockSave === "error" ? "error" : save === "saved" && stockSave === "saved" ? "saved" : "saving"}
                 onRetry={() => {
                   if (save === "error") persist(content);
                   if (stockSave === "error") persistStock();
@@ -303,6 +318,16 @@ export default function AdminApp({
             ))}
           </nav>
         </header>
+        {save === "conflict" && (
+          <div role="alert" className="sticky top-16 z-30 flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-3 text-center text-sm text-amber-900">
+            <span>
+              <b>This admin page is out of date.</b> The shop was changed in another tab or window, so your latest edit was <b>not saved</b> (nothing was overwritten).
+            </span>
+            <button onClick={() => window.location.reload()} className="rounded-full bg-amber-900 px-4 py-1.5 text-xs font-bold text-white">
+              Reload to get the latest
+            </button>
+          </div>
+        )}
 
         <div className="mx-auto flex max-w-[1400px]">
           {/* Sidebar */}
@@ -407,6 +432,12 @@ export default function AdminApp({
 }
 
 function SavePill({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
+  if (state === "conflict")
+    return (
+      <button onClick={() => window.location.reload()} className="inline-flex h-9 items-center gap-2 rounded-full bg-amber-400 px-3 text-xs font-bold text-aura-ink">
+        <CloudOff className="h-4 w-4" /> Out of date · Reload
+      </button>
+    );
   if (state === "error")
     return (
       <button onClick={onRetry} className="inline-flex h-9 items-center gap-2 rounded-full bg-red-500/90 px-3 text-xs font-bold text-white">
