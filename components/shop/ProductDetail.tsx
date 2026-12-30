@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BadgePercent, CircleX, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Minus, Plus, RotateCcw, Share2, ShieldCheck, ShoppingBag, Truck, Zap } from "lucide-react";
+import { BadgePercent, Banknote, CircleX, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, MapPin, Minus, Plus, RotateCcw, Share2, ShieldCheck, ShoppingBag, Truck, Zap } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import PincodeBox from "@/components/shop/PincodeBox";
 import CustomHtml from "@/components/shop/CustomHtml";
@@ -155,6 +155,7 @@ export default function ProductDetail({
   const pct = discountPercent({ price, mrp });
   const aboutPoints = aboutItemPoints(p.details);
   const region = regionForPincode(pincode);
+  const [pinOpen, setPinOpen] = useState(false);
   // delivery charge if this item (at the chosen quantity) were ordered on its own
   const deliveryFee = deliveryCharge(s, [{ product: p, qty }], price * qty, region);
   const feeText = (n: number) => (n ? formatPrice(n) : "free");
@@ -443,41 +444,67 @@ export default function ProductDetail({
             </div>
           )}
 
-          {/* delivery */}
+          {/* delivery — one compact row, like Flipkart / Meesho */}
           {s.showDeliveryBox && (
-          <div className="mt-4 rounded-xl border border-aura-line bg-white p-4">
-            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-aura-ink">
-              <Truck className="h-4 w-4 text-aura-emerald" /> Delivery
-            </h2>
-            <PincodeBox />
-            <p className="mt-2 text-sm text-aura-ink/80">
-              {region ? `Delivery to ${pincode} by ${deliveryWindow(s)}` : `Usually delivered by ${deliveryWindow(s)}`}
-            </p>
-            <ul className="mt-3 space-y-2 text-sm text-aura-ink/80">
-              <li className="flex gap-2">
-                <Truck className="mt-0.5 h-4 w-4 shrink-0 text-aura-muted" />
-                {p.freeShipping ? (
-                  <span>
-                    <b className="text-aura-emerald">Free delivery</b> on this product
-                  </span>
-                ) : region ? (
-                  <span>
-                    Delivery charge ({regionName(region)}):{" "}
-                    {deliveryFee ? <b className="text-aura-ink">{formatPrice(deliveryFee)}</b> : <b className="text-aura-emerald">FREE</b>}
-                    {deliveryFee > 0 && s.freeShippingAbove > 0 && ownFee(p, region) === undefined && (
+            <div className="mt-4 border-t border-aura-line pt-4">
+              <div className="flex flex-wrap items-start gap-x-6 gap-y-2 text-sm">
+                <span className="w-16 shrink-0 pt-0.5 font-semibold text-aura-muted">Delivery</span>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  {pinOpen || pincode ? (
+                    <PincodeBox compact onApplied={() => setPinOpen(false)} />
+                  ) : (
+                    <button type="button" onClick={() => setPinOpen(true)} className="inline-flex items-center gap-1.5 font-semibold text-aura-emerald hover:underline">
+                      <MapPin className="h-4 w-4" /> Enter pincode
+                    </button>
+                  )}
+                  <p className="text-aura-ink">
+                    <b>Delivery by {deliveryWindow(s).split(" – ").pop()}</b>
+                    <span className="text-aura-muted"> | </span>
+                    {p.freeShipping || (region && !deliveryFee) ? (
+                      <b className="text-aura-emerald">FREE</b>
+                    ) : region ? (
+                      <span>{formatPrice(deliveryFee)}</span>
+                    ) : (
+                      <span>
+                        {(() => {
+                          const k = productFee(s, p, "kerala");
+                          const o = productFee(s, p, "other");
+                          return k === o ? feeText(k) : `${feeText(k)}–${feeText(o)}`;
+                        })()}
+                      </span>
+                    )}
+                    {!p.freeShipping && s.freeShippingAbove > 0 && (region ? deliveryFee > 0 && ownFee(p, region) === undefined : p.shippingKerala === undefined && p.shippingOutside === undefined) && (
                       <span className="text-aura-muted"> · free above {formatPrice(s.freeShippingAbove)}</span>
                     )}
-                  </span>
+                  </p>
+                </div>
+              </div>
+              <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-aura-ink/80">
+                {codOff ? (
+                  <li className="flex items-center gap-1.5 font-semibold text-red-600">
+                    <CircleX className="h-4 w-4" /> No Cash on Delivery
+                  </li>
                 ) : (
-                  <span>
-                    Delivery: {feeText(productFee(s, p, "kerala"))} in Kerala, {feeText(productFee(s, p, "other"))} outside Kerala
-                    {s.freeShippingAbove > 0 && p.shippingKerala === undefined && p.shippingOutside === undefined ? ` · free above ${formatPrice(s.freeShippingAbove)}` : ""}
-                  </span>
+                  <li className="flex items-center gap-1.5">
+                    <Banknote className="h-4 w-4 text-aura-muted" /> Cash on Delivery
+                  </li>
                 )}
-              </li>
-              {codReturnLines()}
-            </ul>
-          </div>
+                {returnsOff ? (
+                  <li className="flex items-center gap-1.5 font-semibold text-red-600">
+                    <CircleX className="h-4 w-4" /> No returns
+                  </li>
+                ) : (
+                  s.returnDays > 0 && (
+                    <li className="flex items-center gap-1.5">
+                      <RotateCcw className="h-4 w-4 text-aura-muted" /> {s.returnDays}-day returns
+                    </li>
+                  )
+                )}
+                <li className="flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-aura-muted" /> Secure payments
+                </li>
+              </ul>
+            </div>
           )}
           {!s.showDeliveryBox && (codOff || returnsOff) && (
             <ul className="mt-4 space-y-2 text-sm">
