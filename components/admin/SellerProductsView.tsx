@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, LoaderCircle, Search } from "lucide-react";
 import { Button, Field, Modal, inputCls } from "@/components/admin/ui";
-import { useAdmin } from "@/components/admin/AdminContext";
+import { uniqueId, useAdmin } from "@/components/admin/AdminContext";
 import SmartImage from "@/components/SmartImage";
-import { formatPrice, hasVariants, type Product } from "@/data/products";
+import { formatPrice, hasVariants, slugify, type Product } from "@/data/products";
 import { LISTING_STATUS_LABEL, type Listing, type ListingStatus, type SellerStatus } from "@/data/sellers";
 
 type Row = Listing & { seller: { id: string; storeName: string; status: SellerStatus }; categoryLabel: string; stock: number };
@@ -117,18 +117,63 @@ export default function SellerProductsView() {
 }
 
 function ReviewModal({ l, catLabel, onClose, onDone }: { l: Row; catLabel: (id: string) => string; onClose: () => void; onDone: (m: string) => void }) {
+  const { content, update, whenSaved, notify } = useAdmin();
   const [note, setNote] = useState("");
+  const asked = l.draft.suggestedCategory;
+  // the shop category it goes in (the seller's choice, or one the admin picks / creates)
+  const [cat, setCat] = useState(l.draft.category);
+  const [newCat, setNewCat] = useState({ main: asked?.main ?? "", sub: asked?.sub ?? "" });
+  const tops = content.categories.filter((c) => !c.parent);
+  const createCategory = async () => {
+    const main = newCat.main.trim();
+    const sub = newCat.sub.trim();
+    if (!main) return;
+    let mainId = "";
+    let pick = "";
+    update((d) => {
+      const same = (a: string, b: string) => a.trim().toLowerCase() === b.toLowerCase();
+      let m = d.categories.find((c) => !c.parent && same(c.label, main));
+      if (!m) {
+        m = { id: uniqueId(slugify(main), d.categories.map((c) => c.id)), label: main, image: "", tint: "bg-[#ebe2fb]", hidden: false };
+        d.categories.push(m);
+      }
+      mainId = m.id;
+      pick = m.id;
+      if (sub) {
+        let s2 = d.categories.find((c) => c.parent === m!.id && same(c.label, sub));
+        if (!s2) {
+          s2 = { id: uniqueId(slugify(sub), d.categories.map((c) => c.id)), label: sub, image: "", tint: "bg-aura-sand", hidden: false, parent: m.id };
+          d.categories.push(s2);
+        }
+        pick = s2.id;
+      }
+    });
+    setBusy("create");
+    await whenSaved();
+    setBusy("");
+    setCat(pick || mainId);
+    notify(`Category ${[main, sub].filter(Boolean).join(" › ")} is ready. You can edit it in Categories.`);
+  };
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const p = l.draft;
   const before = l.live;
-  const act = async (action: "approve" | "reject" | "unpublish") => {
+  const act = async (action: "approve" | "reject" | "unpublish" | "category") => {
     setBusy(action);
     setError("");
-    const r = await fetch(`/api/admin/listings/${l.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, note }) }).catch(() => null);
+    const body = { action, note, ...(cat && cat !== l.draft.category ? { category: cat } : {}) };
+    const r = await fetch(`/api/admin/listings/${l.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     setBusy("");
     if (!r?.ok) return setError(r ? (await r.json().catch(() => ({}))).error || "Couldn't save." : "Couldn't reach the server.");
-    onDone(action === "approve" ? "Approved: it's on the shop now." : action === "reject" ? "Sent back to the seller." : "Taken off the shop.");
+    onDone(
+      action === "approve"
+        ? "Approved: it's on the shop now."
+        : action === "reject"
+          ? "Sent back to the seller."
+          : action === "category"
+            ? "Category changed."
+            : "Taken off the shop."
+    );
   };
   const diff = (k: keyof Product) => before && JSON.stringify(before[k] ?? null) !== JSON.stringify(p[k] ?? null);
   const mark = (k: keyof Product) => (diff(k) ? "rounded bg-amber-100 px-1" : "");
@@ -186,7 +231,13 @@ function ReviewModal({ l, catLabel, onClose, onDone }: { l: Row; catLabel: (id: 
               {diff("title") && <span className="block text-xs text-aura-muted">Was: {before!.title}</span>}
             </Row2>
             <Row2 label="Category">
-              <span className={mark("category")}>{catLabel(p.category)}</span>
+              {asked ? (
+                <span className="rounded bg-sky-50 px-1.5 py-0.5 font-semibold text-sky-800">
+                  Seller asked for a new one: {[asked.main, asked.sub].filter(Boolean).join(" › ")}
+                </span>
+              ) : (
+                <span className={mark("category")}>{catLabel(p.category)}</span>
+              )}
             </Row2>
             <Row2 label="Price">
               {priceText(p)}
@@ -223,6 +274,46 @@ function ReviewModal({ l, catLabel, onClose, onDone }: { l: Row; catLabel: (id: 
             </Row2>
           </dl>
         </div>
+        <section className="space-y-3 rounded-lg bg-aura-canvas p-4">
+          <p className="text-sm font-semibold text-aura-ink">Shop category</p>
+          <select className={inputCls} value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Shop category">
+            <option value="">Choose a category…</option>
+            {tops.map((m) => {
+              const subs = content.categories.filter((c) => c.parent === m.id);
+              return (
+                <optgroup key={m.id} label={m.label}>
+                  <option value={m.id}>{m.label}</option>
+                  {subs.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {m.label} › {x.label}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
+          </select>
+          {asked && (
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+              <Field label="New main category">
+                <input className={inputCls} value={newCat.main} onChange={(e) => setNewCat({ ...newCat, main: e.target.value })} maxLength={60} />
+              </Field>
+              <Field label="New subcategory (optional)">
+                <input className={inputCls} value={newCat.sub} onChange={(e) => setNewCat({ ...newCat, sub: e.target.value })} maxLength={60} />
+              </Field>
+              <Button variant="outline" onClick={createCategory} disabled={!newCat.main.trim() || !!busy}>
+                {busy === "create" && <LoaderCircle className="h-4 w-4 animate-spin" />} Create & use
+              </Button>
+              <p className="text-xs text-aura-muted sm:col-span-3">
+                Edit the names if needed. An existing category with the same name is reused, not doubled. Or pick an existing one above instead.
+              </p>
+            </div>
+          )}
+          {l.status === "approved" && cat !== l.draft.category && cat && (
+            <Button variant="outline" onClick={() => act("category")} disabled={!!busy}>
+              Move to this category
+            </Button>
+          )}
+        </section>
         {l.status !== "approved" && (
           <Field label="Note to the seller" hint="Needed when asking for changes, e.g. “Use a photo on a plain background”.">
             <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />

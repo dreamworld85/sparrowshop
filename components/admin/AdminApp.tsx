@@ -182,6 +182,19 @@ export default function AdminApp({
     return () => window.clearTimeout(t);
   }, [content, save, persist]);
 
+  const savedWaiters = useRef<(() => void)[]>([]);
+  useEffect(() => {
+    if (save === "saved" || save === "conflict" || save === "error") savedWaiters.current.splice(0).forEach((f) => f());
+  }, [save]);
+  const whenSaved = useCallback(
+    () =>
+      new Promise<void>((resolve) => {
+        savedWaiters.current.push(resolve);
+        window.setTimeout(resolve, 8000);
+      }),
+    []
+  );
+
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
       if ((save !== "saved" && save !== "conflict") || stockSave !== "saved") e.preventDefault();
@@ -269,8 +282,8 @@ export default function AdminApp({
   }, [content]);
 
   const value: AdminValue = useMemo(
-    () => ({ content, update, replace, notify, ask, openProduct: setEditing, go, library, inventory, setStock, razorpay, defaultPassword, services, pendingOrders, refreshPending }),
-    [content, update, replace, notify, ask, go, library, inventory, setStock, razorpay, defaultPassword, services, pendingOrders, refreshPending]
+    () => ({ content, update, replace, notify, ask, openProduct: setEditing, go, library, inventory, setStock, razorpay, defaultPassword, services, pendingOrders, refreshPending, whenSaved }),
+    [content, update, replace, notify, ask, go, library, inventory, setStock, razorpay, defaultPassword, services, pendingOrders, refreshPending, whenSaved]
   );
 
   const logout = async () => {

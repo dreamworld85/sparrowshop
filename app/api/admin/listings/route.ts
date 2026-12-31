@@ -17,7 +17,9 @@ export async function GET() {
       .map((l) => ({
         ...l,
         seller: { id: l.sellerId, storeName: byId.get(l.sellerId)?.storeName ?? "Unknown seller", status: byId.get(l.sellerId)?.status ?? "rejected" },
-        categoryLabel: cat.get(l.draft.category) ?? "No category",
+        categoryLabel: l.draft.suggestedCategory
+          ? `New category asked: ${[l.draft.suggestedCategory.main, l.draft.suggestedCategory.sub].filter(Boolean).join(" › ")}`
+          : (cat.get(l.draft.category) ?? "No category"),
         stock: stockKeys(l.draft).reduce((a, k) => a + Math.max(0, inventory[k] ?? 0), 0),
       }))
   );

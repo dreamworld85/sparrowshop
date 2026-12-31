@@ -34,6 +34,7 @@ export async function sellerDashboard(seller: Seller) {
       .filter((c) => !c.hidden && (!c.parent || content.categories.some((p) => p.id === c.parent && !p.hidden)))
       .map((c) => ({ id: c.id, label: c.label, parent: c.parent })),
     maxQty: content.settings.maxQtyPerItem,
+    banner: content.sellerBanner,
   };
 }
 export type SellerDashboard = Awaited<ReturnType<typeof sellerDashboard>>;

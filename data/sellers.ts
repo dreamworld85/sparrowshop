@@ -118,6 +118,7 @@ export const DEFAULT_COMMISSION = 10;
 const REVIEWED: (keyof Product)[] = [
   "title",
   "category",
+  "suggestedCategory",
   "image",
   "gallery",
   "description",
@@ -165,6 +166,9 @@ const media = (u: unknown) => (typeof u === "string" && SAFE_MEDIA.test(u) ? u :
  */
 export function cleanSellerProduct(raw: unknown, id: string, sellerId: string, createdAt: number): Product {
   const p = normalizeProductInput({ ...(raw as object), id });
+  const sc = (raw as { suggestedCategory?: { main?: unknown; sub?: unknown } } | null)?.suggestedCategory;
+  const clip = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, 60) : "");
+  const suggestedCategory = sc && clip(sc.main) ? { main: clip(sc.main), sub: clip(sc.sub) } : undefined;
   return {
     ...p,
     id,
@@ -181,6 +185,8 @@ export function cleanSellerProduct(raw: unknown, id: string, sellerId: string, c
     shippingOutside: undefined,
     createdAt,
     sellerId,
+    // "None of the above": no category yet, the seller's suggestion waits for the admin
+    ...(suggestedCategory ? { category: "", suggestedCategory } : {}),
   };
 }
 
@@ -188,7 +194,7 @@ export function cleanSellerProduct(raw: unknown, id: string, sellerId: string, c
 export function listingProblems(p: Product, categoryIds: Set<string>): string[] {
   const out: string[] = [];
   if (!p.title.trim() || p.title === "Untitled product") out.push("Add a product name");
-  if (!categoryIds.has(p.category)) out.push("Choose a category");
+  if (!categoryIds.has(p.category) && !p.suggestedCategory?.main) out.push("Choose a category, or suggest one");
   if (!p.image) out.push("Add a main photo");
   if (p.variants.length ? p.variants.some((v) => !(v.price > 0)) : !(p.price > 0)) out.push("Set a price above ₹0");
   if (!(p.details ?? "").trim() && !(p.description ?? "").trim() && !p.highlights.length) out.push("Describe the product");

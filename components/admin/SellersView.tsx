@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Copy, LoaderCircle, Search, Trash2 } from "lucide-react";
-import { Button, Field, Modal, Toggle, inputCls } from "@/components/admin/ui";
+import { Button, Field, ImageDrop, Modal, Toggle, inputCls } from "@/components/admin/ui";
 import { useAdmin } from "@/components/admin/AdminContext";
-import { formatPrice } from "@/data/products";
+import { DEFAULT_SELLER_BANNER, formatPrice } from "@/data/products";
 import { SELLER_STATUS_LABEL, type SellerSelf, type SellerStatus } from "@/data/sellers";
 
 type Row = SellerSelf & {
@@ -83,6 +83,8 @@ export default function SellersView() {
           <Toggle label="Accept new sellers" checked={content.settings.sellerSignups} onChange={(v) => update((d) => void (d.settings.sellerSignups = v))} onLabel="Open" offLabel="Closed" />
         </label>
       </section>
+
+      <BannerEditor />
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative w-full max-w-xs">
@@ -338,5 +340,62 @@ function Money({ label, v, strong }: { label: string; v: number; strong?: boolea
       <p className="text-xs text-aura-muted">{label}</p>
       <p className={strong ? "text-lg font-bold text-aura-ink" : "font-semibold text-aura-ink"}>{formatPrice(v)}</p>
     </div>
+  );
+}
+
+/** The banner at the top of every seller's dashboard */
+function BannerEditor() {
+  const { content, update, library } = useAdmin();
+  const b = content.sellerBanner;
+  const set = (patch: Partial<typeof b>) => update((d) => void Object.assign(d.sellerBanner, patch));
+  return (
+    <section className="rounded-xl border border-black/5 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-aura-ink">Seller dashboard banner</p>
+          <p className="text-xs text-aura-muted">Shown at the top of every seller&rsquo;s dashboard. Wide pictures or illustrations work best (about 1440 × 880).</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button type="button" className="text-xs font-semibold text-aura-emerald hover:underline" onClick={() => set({ ...DEFAULT_SELLER_BANNER })}>
+            Use the default
+          </button>
+          <Toggle label="Show seller banner" checked={b.active} onChange={(v) => set({ active: v })} onLabel="Shown" offLabel="Hidden" />
+        </div>
+      </div>
+      <div className={`mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] ${b.active ? "" : "opacity-60"}`}>
+        <div className="space-y-3">
+          <Field label="Heading">
+            <input className={inputCls} value={b.title} onChange={(e) => set({ title: e.target.value })} maxLength={80} />
+          </Field>
+          <Field label="Text">
+            <textarea className={`${inputCls} h-20 py-2`} value={b.text} onChange={(e) => set({ text: e.target.value })} maxLength={240} />
+          </Field>
+          <Field label="Button" hint="Opens the seller's products. Leave empty for no button.">
+            <input className={inputCls} value={b.cta} onChange={(e) => set({ cta: e.target.value })} maxLength={30} />
+          </Field>
+          <div className="max-w-[240px]">
+            <span className="mb-1.5 block text-sm font-semibold text-aura-ink">Picture</span>
+            <ImageDrop value={b.image} onChange={(v) => set({ image: v })} category="" library={library} className="aspect-[16/10]" label="Banner picture" />
+          </div>
+        </div>
+        {/* preview, as sellers see it */}
+        <div>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-aura-muted">Preview</p>
+          <div className="grid overflow-hidden rounded-2xl bg-gradient-to-br from-[#efe7ff] via-[#f7f2ff] to-[#fff4d6] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+            <div className="flex flex-col justify-center gap-2 p-5">
+              <p className="text-lg font-bold leading-tight text-aura-ink">{b.title}</p>
+              <p className="text-xs leading-5 text-aura-ink/75">{b.text}</p>
+              {b.cta && <span className="mt-1 inline-flex h-8 w-fit items-center rounded-lg bg-aura-emerald px-3 text-xs font-semibold text-white">{b.cta}</span>}
+            </div>
+            {b.image && (
+              <div className="relative h-36 sm:h-auto sm:min-h-[170px]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={b.image} alt="" className="absolute inset-0 h-full w-full object-contain object-bottom p-2 sm:object-right" />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

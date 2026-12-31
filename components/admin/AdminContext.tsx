@@ -36,6 +36,8 @@ export interface AdminValue {
     sms: "msg91" | "twilio" | "fast2sms" | "test" | null;
     siteUrl: string;
   };
+  /** Resolves once the latest edits are saved (or after a few seconds) */
+  whenSaved: () => Promise<void>;
   /** Orders waiting for action, for the nav badge */
   pendingOrders: number;
   refreshPending: () => void;

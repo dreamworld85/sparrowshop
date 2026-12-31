@@ -115,6 +115,7 @@ export default function SellerApp({ initial, appearance, brandName }: { initial:
 
       {!approved ? (
         <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+          <SellerBanner banner={data.banner} />
           <StatusCard status={s.status} note={s.statusNote} brandName={brandName} />
           <ProfileView data={data} onSaved={(m) => (say(m), refresh())} />
         </main>
@@ -191,6 +192,32 @@ function Stat({ label, value, sub, onClick }: { label: string; value: string | n
   );
 }
 
+/** The banner set in Admin → Sellers */
+function SellerBanner({ banner, onCta }: { banner: SellerDashboard["banner"]; onCta?: () => void }) {
+  if (!banner.active) return null;
+  return (
+    <section className="relative grid overflow-hidden rounded-2xl bg-gradient-to-br from-[#efe7ff] via-[#f7f2ff] to-[#fff4d6] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="relative z-10 flex flex-col justify-center gap-3 p-6 sm:p-8">
+        {banner.title && <h2 className="text-2xl font-bold leading-tight text-aura-ink sm:text-3xl">{banner.title}</h2>}
+        {banner.text && <p className="max-w-md text-sm leading-6 text-aura-ink/75 sm:text-base">{banner.text}</p>}
+        {onCta && banner.cta && (
+          <div>
+            <Button onClick={onCta} className="mt-1">
+              <Plus className="h-4 w-4" /> {banner.cta}
+            </Button>
+          </div>
+        )}
+      </div>
+      {banner.image && (
+        <div className="relative h-44 sm:h-auto sm:min-h-[220px]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={banner.image} alt="" className="absolute inset-0 h-full w-full object-contain object-bottom p-3 sm:object-right" />
+        </div>
+      )}
+    </section>
+  );
+}
+
 function OverviewView({ data, go }: { data: SellerDashboard; go: (t: Tab) => void }) {
   const live = data.listings.filter((l) => l.live && !l.paused).length;
   const pending = data.listings.filter((l) => l.status === "pending").length;
@@ -203,6 +230,7 @@ function OverviewView({ data, go }: { data: SellerDashboard; go: (t: Tab) => voi
         <h1 className="text-2xl font-bold text-aura-ink">Hi, {data.seller.name.split(" ")[0]}</h1>
         <p className="text-sm text-aura-muted">Here&rsquo;s how {data.seller.storeName} is doing.</p>
       </div>
+      <SellerBanner banner={data.banner} onCta={() => go("products")} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Orders to ship" value={open.length} onClick={() => go("orders")} />
         <Stat label="Live products" value={live} sub={pending ? `${pending} waiting for review` : undefined} onClick={() => go("products")} />
@@ -346,7 +374,7 @@ function ProductsView({ data, refresh, say }: { data: SellerDashboard; refresh: 
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="truncate font-semibold text-aura-ink">{l.draft.title || "Untitled product"}</p>
                   <p className="text-xs text-aura-muted">
-                    {cat.get(l.draft.category) ?? "No category"} · {hasVariants(p) ? "from " : ""}
+                    {l.draft.suggestedCategory ? `New category asked: ${[l.draft.suggestedCategory.main, l.draft.suggestedCategory.sub].filter(Boolean).join(" › ")}` : (cat.get(l.draft.category) ?? "No category")} · {hasVariants(p) ? "from " : ""}
                     {formatPrice(price)} · {totalStock(l.draft, data.stock)} in stock
                   </p>
                   {l.status === "rejected" && l.reviewNote && <p className="mt-1 text-xs font-medium text-amber-800">Changes needed: {l.reviewNote}</p>}

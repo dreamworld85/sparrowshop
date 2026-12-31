@@ -117,6 +117,8 @@ export interface Product {
   sellerId?: string;
   /** The seller's store name, shown as "Sold by …" (shop only) */
   soldBy?: string;
+  /** Seller products: a category the seller asked for when none fitted ("None of the above") */
+  suggestedCategory?: { main: string; sub: string };
   /** This product never adds a delivery charge */
   freeShipping?: boolean;
   /** This product's own delivery charge for Kerala pincodes (₹). Not set = the store's Kerala charge */
@@ -297,7 +299,26 @@ export interface StoreContent {
   seller: SellerInfo;
   /** Customer testimonials for the product pages */
   testimonials: Testimonial[];
+  /** Banner at the top of the marketplace seller dashboard (Admin → Sellers) */
+  sellerBanner: SellerBanner;
 }
+
+export interface SellerBanner {
+  active: boolean;
+  image: string;
+  title: string;
+  text: string;
+  /** button under the text: opens the seller's Add product */
+  cta: string;
+}
+
+export const DEFAULT_SELLER_BANNER: SellerBanner = {
+  active: true,
+  image: "/marketplace/seller-banner.svg",
+  title: "Grow your business with EVERSELL",
+  text: "List your products, reach shoppers across India and get paid for every delivered order.",
+  cta: "Add a product",
+};
 
 export interface SectionLabels {
   bestSellers: string;
@@ -890,6 +911,7 @@ export function normalizeContent(raw: unknown): StoreContent {
     labels: normalizeLabels(r.labels),
     seller: normalizeSeller(r.seller),
     testimonials: normalizeTestimonials(r.testimonials, new Set(products.map((p) => p.id))),
+    sellerBanner: normalizeSellerBanner(r.sellerBanner),
   };
 }
 
@@ -957,3 +979,16 @@ export const bannerBadgeStyle = (b: Banner): { background?: string; color?: stri
 
 /** The product cleaner, for seller products (data/sellers.ts) */
 export const normalizeProductInput = (p: unknown): Product => normalizeProduct(p);
+
+function normalizeSellerBanner(raw: unknown): SellerBanner {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_SELLER_BANNER };
+  const b = raw as Record<string, unknown>;
+  const t = (v: unknown, max: number, d: string) => (typeof v === "string" ? v.trim().slice(0, max) : d);
+  return {
+    active: b.active !== false,
+    image: t(b.image, 300, DEFAULT_SELLER_BANNER.image),
+    title: t(b.title, 80, DEFAULT_SELLER_BANNER.title),
+    text: t(b.text, 240, DEFAULT_SELLER_BANNER.text),
+    cta: t(b.cta, 30, DEFAULT_SELLER_BANNER.cta),
+  };
+}

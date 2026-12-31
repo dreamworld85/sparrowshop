@@ -64,6 +64,9 @@ export default function ListingEditor({
   const [error, setError] = useState("");
 
   const set = (patch: Partial<Product>) => setP((x) => ({ ...x, ...patch }));
+  // "None of the above": the seller suggests a main category and subcategory for the admin to add
+  const [other, setOther] = useState(!!start.suggestedCategory?.main);
+  const [suggest, setSuggest] = useState({ main: start.suggestedCategory?.main ?? "", sub: start.suggestedCategory?.sub ?? "" });
 
   const options: ProductOption[] = useMemo(
     () =>
@@ -86,7 +89,14 @@ export default function ListingEditor({
   const save = async (submit: boolean) => {
     setError("");
     setBusy(submit ? "submit" : "draft");
-    const product = { ...p, options, variants, highlights: highlights.split("\n").map((h) => h.trim()).filter(Boolean) };
+    const product = {
+      ...p,
+      category: other ? "" : p.category,
+      suggestedCategory: other && suggest.main.trim() ? { main: suggest.main.trim(), sub: suggest.sub.trim() } : undefined,
+      options,
+      variants,
+      highlights: highlights.split("\n").map((h) => h.trim()).filter(Boolean),
+    };
     const keys = variants.length ? variants.map((v) => vKey(v.values)) : [""];
     const stockOut = Object.fromEntries(keys.map((k) => [k, Math.max(0, Math.round(Number(qty[k] ?? 0)) || 0)]));
     const res = await fetch(listing ? `/api/seller/listings/${listing.id}` : "/api/seller/listings", {
@@ -149,7 +159,15 @@ export default function ListingEditor({
             <input className={inputCls} value={p.title} onChange={(e) => set({ title: e.target.value })} maxLength={160} placeholder="e.g. Bamboo cutting board, large" />
           </Field>
           <Field label="Category">
-            <select className={inputCls} value={p.category} onChange={(e) => set({ category: e.target.value })}>
+            <select
+              className={inputCls}
+              value={other ? "__other" : p.category}
+              onChange={(e) => {
+                const v = e.target.value;
+                setOther(v === "__other");
+                set({ category: v === "__other" ? "" : v });
+              }}
+            >
               <option value="">Choose a category…</option>
               {mains.map((m) => {
                 const subs = categories.filter((c) => c.parent === m.id);
@@ -168,8 +186,22 @@ export default function ListingEditor({
                   </option>
                 );
               })}
+              <option value="__other">None of the above: suggest a new category</option>
             </select>
           </Field>
+          {other && (
+            <div className="grid gap-3 rounded-lg bg-aura-canvas p-3 sm:col-span-2 sm:grid-cols-2">
+              <p className="text-xs text-aura-muted sm:col-span-2">
+                Tell us where it belongs. We&rsquo;ll add the category (or pick the closest one) when we review your product.
+              </p>
+              <Field label="Main category">
+                <input className={inputCls} value={suggest.main} onChange={(e) => setSuggest({ ...suggest, main: e.target.value })} maxLength={60} placeholder="e.g. Pet Supplies" />
+              </Field>
+              <Field label="Subcategory (optional)">
+                <input className={inputCls} value={suggest.sub} onChange={(e) => setSuggest({ ...suggest, sub: e.target.value })} maxLength={60} placeholder="e.g. Dog Beds" />
+              </Field>
+            </div>
+          )}
           <Field label="SKU / your code (optional)">
             <input className={inputCls} value={p.sku ?? ""} onChange={(e) => set({ sku: e.target.value })} maxLength={60} />
           </Field>
