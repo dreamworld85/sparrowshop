@@ -41,7 +41,7 @@ export interface AdminValue {
   refreshPending: () => void;
 }
 
-export type View = "overview" | "orders" | "products" | "sections" | "categories" | "banners" | "coupons" | "testimonials" | "customers" | "appearance" | "pages" | "settings";
+export type View = "overview" | "orders" | "products" | "sections" | "categories" | "banners" | "coupons" | "testimonials" | "customers" | "appearance" | "pages" | "settings" | "sellers" | "sellerProducts";
 
 export const AdminCtx = createContext<AdminValue | null>(null);
 

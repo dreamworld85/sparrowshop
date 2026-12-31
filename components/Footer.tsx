@@ -17,6 +17,8 @@ const perks = [
 const support = [
   { label: "Track your order", href: "/track" },
   { label: "My account", href: "/account" },
+  { label: "Sell on EVERSELL", href: "/sell" },
+  { label: "Seller sign in", href: "/seller/login" },
   { label: "Shipping policy", href: "/policies/shipping-policy" },
   { label: "Returns & refunds", href: "/policies/returns-refunds" },
   { label: "Privacy policy", href: "/policies/privacy-policy" },

@@ -235,12 +235,12 @@ async function prepare(file: File): Promise<Blob> {
   return blob && blob.size < file.size ? blob : file;
 }
 
-export async function uploadImage(file: File): Promise<string> {
+export async function uploadImage(file: File, endpoint = "/api/admin/upload"): Promise<string> {
   const blob = await prepare(file);
   const form = new FormData();
   const name = blob === file ? file.name : file.name.replace(/\.[^.]+$/, "") + ".webp";
   form.append("file", new File([blob], name, { type: blob.type || file.type }));
-  const res = await fetch("/api/admin/upload", { method: "POST", body: form });
+  const res = await fetch(endpoint, { method: "POST", body: form });
   const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
   if (!res.ok || !data.url) throw new Error(data.error || "Upload failed.");
   return data.url;
@@ -256,6 +256,7 @@ export function ImageDrop({
   label = "Image",
   maxFiles = 1,
   onMany,
+  endpoint,
 }: {
   value: string;
   onChange: (url: string) => void;
@@ -268,6 +269,8 @@ export function ImageDrop({
   maxFiles?: number;
   /** Called once with every uploaded photo when several are picked */
   onMany?: (urls: string[]) => void;
+  /** Where photos are uploaded (default: the admin upload) */
+  endpoint?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -296,7 +299,7 @@ export function ImageDrop({
       for (let i = 0; i < take.length; i++) {
         if (take.length > 1) setProgress(`${i + 1}/${take.length}`);
         try {
-          urls.push(await uploadImage(take[i]));
+          urls.push(await uploadImage(take[i], endpoint));
         } catch (e) {
           failed.push(`${take[i].name}: ${e instanceof Error ? e.message : "upload failed"}`);
         }

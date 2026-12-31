@@ -1,13 +1,16 @@
 import type { Customer, Order } from "@/data/orders";
+import type { Listing, Seller } from "@/data/sellers";
 
 /** Raw read/write access, only valid inside tx(). Change the arrays/objects in place. */
 export interface Tx {
   inventory: Record<string, number>;
   orders: Order[];
   customers: Customer[];
+  sellers: Seller[];
+  listings: Listing[];
 }
 
-export type Table = "inventory" | "orders" | "customers";
+export type Table = "inventory" | "orders" | "customers" | "sellers" | "listings";
 
 export interface MediaFile {
   mime: string;
@@ -22,6 +25,8 @@ export interface Storage {
   readInventoryRaw(): Promise<unknown>;
   readOrders(): Promise<Order[]>;
   readCustomers(): Promise<Customer[]>;
+  readSellers(): Promise<Seller[]>;
+  readListings(): Promise<Listing[]>;
   /** Load the tables named in `touch`, let fn change them, save what changed — one writer at a time. */
   tx<T>(fn: (db: Tx) => T | Promise<T>, touch: Table[]): Promise<T>;
   getSecret(name: string): Promise<string | null>;

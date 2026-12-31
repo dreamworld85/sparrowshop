@@ -299,8 +299,24 @@ export default function OrdersView() {
   );
 }
 
+/** Seller store names for order items (loaded once) */
+let sellerNameCache: Promise<Record<string, string>> | null = null;
+function useSellerNames(needed: boolean) {
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!needed) return;
+    sellerNameCache ??= fetch("/api/admin/sellers", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: { id: string; storeName: string }[]) => Object.fromEntries(list.map((x) => [x.id, x.storeName])))
+      .catch(() => ({}));
+    sellerNameCache.then(setNames);
+  }, [needed]);
+  return names;
+}
+
 function OrderDetail({ order: o, onClose, onSaved }: { order: Order; onClose: () => void; onSaved: (o: Order) => void }) {
   const { notify, ask, content } = useAdmin();
+  const sellerNames = useSellerNames(o.items.some((it) => it.sellerId));
   const markReturned = async () => {
     const ok = await ask({
       title: `Mark order ${o.id} as returned?`,
@@ -479,6 +495,12 @@ function OrderDetail({ order: o, onClose, onSaved }: { order: Order; onClose: ()
                   <p className="text-xs text-aura-muted">
                     {it.qty} × {formatPrice(it.price)}
                   </p>
+                  {it.sellerId && (
+                    <p className="mt-1 text-xs font-semibold text-sky-800">
+                      Sold &amp; shipped by {sellerNames[it.sellerId] ?? "a marketplace seller"} · {it.commissionRate ?? 0}% commission
+                      {it.fulfil ? ` · ${it.fulfil.status}${it.fulfil.number ? ` (${it.fulfil.courier} ${it.fulfil.number})` : ""}` : " · not packed yet"}
+                    </p>
+                  )}
                   <p className="mt-1 inline-flex flex-wrap gap-x-3 rounded bg-aura-sage px-2 py-0.5 text-xs text-aura-ink">
                     {packLines[i].sku && <span>SKU {packLines[i].sku}</span>}
                     <span>Weight: {packLines[i].weight ? `${packLines[i].weight} kg` : "not set"}</span>

@@ -49,6 +49,10 @@ export function writeContentIf(next: unknown, rev: string): Promise<{ ok: true; 
   return run;
 }
 
+/* ---------- marketplace sellers ---------- */
+export const readSellers = () => storage.readSellers();
+export const readListings = () => storage.readListings();
+
 /* ---------- stock, orders, customers ---------- */
 export async function readInventory(): Promise<Inventory> {
   return normalizeInventory(await storage.readInventoryRaw());

@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import mysql, { type Pool, type PoolConnection, type RowDataPacket } from "mysql2/promise";
 import type { Customer, Order } from "@/data/orders";
+import type { Listing, Seller } from "@/data/sellers";
 import { CONTENT_DIR, UPLOAD_DIR, readJson } from "@/lib/storage/files";
 import type { Storage, Table, Tx } from "@/lib/storage/types";
 
@@ -48,6 +49,23 @@ const DDL = [
      mime VARCHAR(40) NOT NULL,
      data LONGBLOB NOT NULL,
      created_at BIGINT NOT NULL
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS sellers (
+     id VARCHAR(40) NOT NULL PRIMARY KEY,
+     email VARCHAR(160) NOT NULL,
+     status VARCHAR(20) NOT NULL,
+     created_at BIGINT NOT NULL,
+     data LONGTEXT NOT NULL,
+     UNIQUE KEY uq_sellers_email (email)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS listings (
+     id VARCHAR(40) NOT NULL PRIMARY KEY,
+     seller_id VARCHAR(40) NOT NULL,
+     status VARCHAR(20) NOT NULL,
+     updated_at BIGINT NOT NULL,
+     data LONGTEXT NOT NULL,
+     KEY idx_listings_seller (seller_id),
+     KEY idx_listings_status (status)
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS app_secrets (
      name VARCHAR(40) NOT NULL PRIMARY KEY,
@@ -114,6 +132,34 @@ export function getPool(): Promise<Pool> {
 const orderRow = (o: Order) => [o.id, o.createdAt, o.status, o.customer?.phone ?? "", o.customerId ?? null, o.total, JSON.stringify(o)];
 // the email column is unique, so accounts made with a mobile number or Facebook (no email) use their id there
 const customerRow = (c: Customer) => [c.id, c.email || `id:${c.id}`, c.createdAt, JSON.stringify(c)];
+
+const sellerRow = (x: Seller) => [x.id, x.email, x.status, x.createdAt, JSON.stringify(x)];
+const listingRow = (x: Listing) => [x.id, x.sellerId, x.status, x.updatedAt, JSON.stringify(x)];
+
+async function loadSellers(q: Pool | PoolConnection): Promise<Seller[]> {
+  const [rows] = await q.query<RowDataPacket[]>("SELECT data FROM sellers ORDER BY created_at ASC");
+  return rows.map((r) => JSON.parse(String(r.data)) as Seller);
+}
+async function loadListings(q: Pool | PoolConnection): Promise<Listing[]> {
+  const [rows] = await q.query<RowDataPacket[]>("SELECT data FROM listings ORDER BY updated_at DESC");
+  return rows.map((r) => JSON.parse(String(r.data)) as Listing);
+}
+async function upsertSellers(c: PoolConnection, list: Seller[]) {
+  if (!list.length) return;
+  await c.query(
+    "INSERT INTO sellers (id, email, status, created_at, data) VALUES ? " +
+      "ON DUPLICATE KEY UPDATE email = VALUES(email), status = VALUES(status), created_at = VALUES(created_at), data = VALUES(data)",
+    [list.map(sellerRow)]
+  );
+}
+async function upsertListings(c: PoolConnection, list: Listing[]) {
+  if (!list.length) return;
+  await c.query(
+    "INSERT INTO listings (id, seller_id, status, updated_at, data) VALUES ? " +
+      "ON DUPLICATE KEY UPDATE seller_id = VALUES(seller_id), status = VALUES(status), updated_at = VALUES(updated_at), data = VALUES(data)",
+    [list.map(listingRow)]
+  );
+}
 
 async function loadInventory(q: Pool | PoolConnection) {
   const [rows] = await q.query<RowDataPacket[]>("SELECT stock_key, qty FROM inventory");
@@ -264,6 +310,12 @@ export const mysqlStorage: Storage = {
   async readCustomers() {
     return loadCustomers(await getPool());
   },
+  async readSellers() {
+    return loadSellers(await getPool());
+  },
+  async readListings() {
+    return loadListings(await getPool());
+  },
 
   async tx<T>(fn: (db: Tx) => T | Promise<T>, touch: Table[]): Promise<T> {
     const pool = await getPool();
@@ -279,11 +331,15 @@ export const mysqlStorage: Storage = {
         inventory: touch.includes("inventory") ? await loadInventory(c) : {},
         orders: touch.includes("orders") ? await loadOrders(c) : [],
         customers: touch.includes("customers") ? await loadCustomers(c) : [],
+        sellers: touch.includes("sellers") ? await loadSellers(c) : [],
+        listings: touch.includes("listings") ? await loadListings(c) : [],
       };
       const before = {
         inventory: { ...db.inventory },
         orders: db.orders.map((o) => JSON.parse(JSON.stringify(o)) as Order),
         customers: db.customers.map((x) => JSON.parse(JSON.stringify(x)) as Customer),
+        sellers: db.sellers.map((x) => JSON.parse(JSON.stringify(x)) as Seller),
+        listings: db.listings.map((x) => JSON.parse(JSON.stringify(x)) as Listing),
       };
       const result = await fn(db);
 
@@ -301,6 +357,16 @@ export const mysqlStorage: Storage = {
         const d = diffById(before.customers, db.customers);
         await upsertCustomers(c, d.changed);
         if (d.removed.length) await c.query("DELETE FROM customers WHERE id IN (?)", [d.removed]);
+      }
+      if (touch.includes("sellers")) {
+        const d = diffById(before.sellers, db.sellers);
+        await upsertSellers(c, d.changed);
+        if (d.removed.length) await c.query("DELETE FROM sellers WHERE id IN (?)", [d.removed]);
+      }
+      if (touch.includes("listings")) {
+        const d = diffById(before.listings, db.listings);
+        for (let i = 0; i < d.changed.length; i += 100) await upsertListings(c, d.changed.slice(i, i + 100));
+        if (d.removed.length) await c.query("DELETE FROM listings WHERE id IN (?)", [d.removed]);
       }
       await c.commit();
       return result;

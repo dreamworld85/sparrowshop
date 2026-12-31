@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronDown, MapPin, Truck } from "lucide-react";
 import Link from "next/link";
-import { deliveryLocations, formatPrice, regionFee, regionForPincode, regionName } from "@/data/products";
+import { brand, deliveryLocations, formatPrice, regionFee, regionForPincode, regionName } from "@/data/products";
 import { useStore } from "@/context/StoreContext";
 
 export default function TopBar() {
@@ -99,6 +99,12 @@ export default function TopBar() {
         </p>
 
         <nav className="flex items-center gap-3 whitespace-nowrap">
+          {storefront.settings.sellerSignups && (
+            <>
+              <Link href="/sell" className="hidden hover:text-white lg:inline">Sell on {brand.name}</Link>
+              <span className="hidden text-white/30 lg:inline">|</span>
+            </>
+          )}
           <Link href="/track" className="hidden hover:text-white sm:inline">Track Order</Link>
           <span className="hidden text-white/30 sm:inline">|</span>
           <a href="/#footer" className="hidden hover:text-white sm:inline">Help</a>

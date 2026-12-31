@@ -1,0 +1,342 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Copy, LoaderCircle, Search, Trash2 } from "lucide-react";
+import { Button, Field, Modal, Toggle, inputCls } from "@/components/admin/ui";
+import { useAdmin } from "@/components/admin/AdminContext";
+import { formatPrice } from "@/data/products";
+import { SELLER_STATUS_LABEL, type SellerSelf, type SellerStatus } from "@/data/sellers";
+
+type Row = SellerSelf & {
+  rate: number;
+  products: { total: number; live: number; pending: number };
+  orders: number;
+  earnings: { sales: number; delivered: number; commission: number; earned: number; paid: number; balance: number; items: number };
+};
+
+const CHIP: Record<SellerStatus, string> = {
+  pending: "bg-amber-100 text-amber-900",
+  approved: "bg-emerald-50 text-emerald-700",
+  rejected: "bg-black/5 text-aura-muted",
+  suspended: "bg-red-50 text-red-700",
+};
+
+/** Admin → Sellers: approve applications, set commission, record payouts */
+export default function SellersView() {
+  const { content, update, notify, go } = useAdmin();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<SellerStatus | "all">("all");
+  const [open, setOpen] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await fetch("/api/admin/sellers", { cache: "no-store" }).catch(() => null);
+    setRows(r?.ok ? await r.json() : []);
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const list = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return (rows ?? [])
+      .filter((s) => filter === "all" || s.status === filter)
+      .filter((s) => !t || s.storeName.toLowerCase().includes(t) || s.name.toLowerCase().includes(t) || s.email.includes(t) || s.phone.includes(t))
+      .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || b.createdAt - a.createdAt);
+  }, [rows, q, filter]);
+  const waiting = (rows ?? []).filter((s) => s.status === "pending").length;
+  const current = rows?.find((s) => s.id === open) ?? null;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-aura-ink">Sellers</h1>
+          <p className="text-sm text-aura-muted">Businesses that sell on your shop. Check each application before approving it.</p>
+        </div>
+        <Button variant="outline" onClick={() => go("sellerProducts")}>
+          Review seller products
+        </Button>
+      </div>
+
+      <section className="grid gap-4 rounded-xl border border-black/5 bg-white p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+        <div>
+          <p className="text-sm font-semibold text-aura-ink">Marketplace settings</p>
+          <p className="text-xs text-aura-muted">The default commission applies to sellers without their own rate. It is fixed on each order when it&rsquo;s placed.</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm text-aura-ink">
+          Default commission
+          <span className="w-20 shrink-0"><input
+            type="number"
+            min={0}
+            max={90}
+            step={0.5}
+            className={`${inputCls} h-9 text-right`}
+            value={content.settings.sellerCommission}
+            onChange={(e) => update((d) => void (d.settings.sellerCommission = Math.max(0, Math.min(90, Number(e.target.value) || 0))))}
+            aria-label="Default commission %"
+          /></span>
+          %
+        </label>
+        <label className="flex items-center gap-2 text-sm text-aura-ink">
+          New sign-ups
+          <Toggle label="Accept new sellers" checked={content.settings.sellerSignups} onChange={(v) => update((d) => void (d.settings.sellerSignups = v))} onLabel="Open" offLabel="Closed" />
+        </label>
+      </section>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative w-full max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-aura-muted" />
+          <input className={`${inputCls} h-10 pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Store, name, email or phone" aria-label="Search sellers" />
+        </label>
+        {(["all", "pending", "approved", "suspended", "rejected"] as const).map((id) => (
+          <button key={id} onClick={() => setFilter(id)} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${filter === id ? "bg-aura-emerald text-white" : "bg-white text-aura-ink hover:bg-black/5"}`}>
+            {id === "all" ? "All" : SELLER_STATUS_LABEL[id]}
+            {id === "pending" && waiting > 0 && <span className="ml-1.5 rounded-full bg-aura-terracotta px-1.5 text-xs text-white">{waiting}</span>}
+          </button>
+        ))}
+      </div>
+
+      {!rows ? (
+        <div className="grid place-items-center py-16">
+          <LoaderCircle className="h-7 w-7 animate-spin text-aura-emerald" />
+        </div>
+      ) : list.length === 0 ? (
+        <p className="rounded-lg bg-white px-5 py-10 text-center text-sm text-aura-muted">
+          {rows.length ? "No sellers match." : "No seller applications yet. Sellers apply from the “Sell on EVERSELL” page (/sell)."}
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-black/5 bg-white">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead className="border-b border-aura-line text-left text-xs text-aura-muted">
+              <tr>
+                <th className="px-4 py-2.5 font-semibold">Seller</th>
+                <th className="px-4 py-2.5 font-semibold">Status</th>
+                <th className="px-4 py-2.5 text-right font-semibold">Products</th>
+                <th className="px-4 py-2.5 text-right font-semibold">Sales</th>
+                <th className="px-4 py-2.5 text-right font-semibold">To pay</th>
+                <th className="px-4 py-2.5" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-aura-line">
+              {list.map((s) => (
+                <tr key={s.id} className="hover:bg-aura-canvas/50">
+                  <td className="px-4 py-3">
+                    <p className="font-semibold text-aura-ink">{s.storeName}</p>
+                    <p className="text-xs text-aura-muted">
+                      {s.name} · {s.email} · {s.phone}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${CHIP[s.status]}`}>{SELLER_STATUS_LABEL[s.status]}</span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {s.products.live} live
+                    {s.products.pending > 0 && <span className="block text-xs font-semibold text-sky-700">{s.products.pending} to review</span>}
+                  </td>
+                  <td className="px-4 py-3 text-right">{formatPrice(s.earnings.sales)}</td>
+                  <td className="px-4 py-3 text-right font-semibold">{formatPrice(s.earnings.balance)}</td>
+                  <td className="px-4 py-3 text-right">
+                    <Button variant="outline" className="h-9" onClick={() => setOpen(s.id)}>
+                      {s.status === "pending" ? "Review" : "Open"}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {current && (
+        <SellerModal
+          s={current}
+          defaultRate={content.settings.sellerCommission}
+          onClose={() => setOpen(null)}
+          onChanged={(msg) => {
+            notify(msg);
+            load();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function SellerModal({ s, defaultRate, onClose, onChanged }: { s: Row; defaultRate: number; onClose: () => void; onChanged: (m: string) => void }) {
+  const [note, setNote] = useState(s.statusNote ?? "");
+  const [rate, setRate] = useState(s.commission === undefined ? "" : String(s.commission));
+  const [payout, setPayout] = useState({ amount: "", reference: "", note: "" });
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [temp, setTemp] = useState("");
+
+  const patch = async (body: object, msg: string, key: string) => {
+    setBusy(key);
+    setError("");
+    const r = await fetch(`/api/admin/sellers/${s.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    setBusy("");
+    if (!r?.ok) {
+      setError(r ? (await r.json().catch(() => ({}))).error || "Couldn't save." : "Couldn't reach the server.");
+      return null;
+    }
+    const d = await r.json();
+    onChanged(msg);
+    return d as { tempPassword?: string };
+  };
+
+  const a = s.address;
+  return (
+    <Modal title={s.storeName} onClose={onClose} wide>
+      <div className="space-y-5">
+        <div className="grid gap-4 text-sm sm:grid-cols-2">
+          <Info label="Contact">
+            {s.name}
+            <br />
+            {s.email} · {s.phone}
+          </Info>
+          <Info label="Applied">{new Date(s.createdAt).toLocaleString("en-IN")}</Info>
+          <Info label="What they sell" span>
+            {s.about || "—"}
+          </Info>
+          <Info label="Pickup address">
+            {[a.line1, a.line2, a.city, a.state].filter(Boolean).join(", ")} – {a.pincode}
+          </Info>
+          <Info label="GSTIN / PAN">
+            {s.gstin || "No GSTIN"} · {s.pan || "No PAN"}
+          </Info>
+          <Info label="Bank for payouts" span>
+            {s.bank.holder} · A/c {s.bank.account} · IFSC {s.bank.ifsc}
+            {s.bank.upi ? ` · UPI ${s.bank.upi}` : ""}
+          </Info>
+        </div>
+
+        <section className="space-y-3 rounded-lg bg-aura-canvas p-4">
+          <p className="text-sm font-semibold text-aura-ink">
+            Status: <span className={`ml-1 rounded-full px-2.5 py-1 text-xs ${CHIP[s.status]}`}>{SELLER_STATUS_LABEL[s.status]}</span>
+          </p>
+          <Field label="Note to the seller (shown in their dashboard)">
+            <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="e.g. Please add your GSTIN" />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            {s.status !== "approved" && (
+              <Button onClick={() => patch({ status: "approved", note }, `${s.storeName} approved.`, "approve")} disabled={!!busy}>
+                {busy === "approve" && <LoaderCircle className="h-4 w-4 animate-spin" />} Approve seller
+              </Button>
+            )}
+            {s.status === "pending" && (
+              <Button variant="outline" onClick={() => patch({ status: "rejected", note }, "Application declined.", "reject")} disabled={!!busy}>
+                Decline
+              </Button>
+            )}
+            {s.status === "approved" && (
+              <Button variant="danger" onClick={() => patch({ status: "suspended", note }, "Seller suspended: their products are off the shop.", "suspend")} disabled={!!busy}>
+                Suspend (hide their products)
+              </Button>
+            )}
+          </div>
+        </section>
+
+        <section className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-lg border border-aura-line p-4">
+            <p className="text-sm font-semibold text-aura-ink">Commission</p>
+            <p className="text-xs text-aura-muted">Empty = the default ({defaultRate}%). Applies to new orders.</p>
+            <div className="mt-2 flex items-center gap-2">
+              <span className="w-24 shrink-0"><input className={`${inputCls} h-9`} type="number" min={0} max={90} step={0.5} value={rate} onChange={(e) => setRate(e.target.value)} placeholder={String(defaultRate)} aria-label="Commission %" /></span>
+              <span className="text-sm">%</span>
+              <Button variant="outline" className="h-9" disabled={!!busy} onClick={() => patch({ commission: rate === "" ? null : Number(rate) }, "Commission saved.", "rate")}>
+                Save
+              </Button>
+            </div>
+          </div>
+          <div className="rounded-lg border border-aura-line p-4">
+            <p className="text-sm font-semibold text-aura-ink">Sign-in</p>
+            <p className="text-xs text-aura-muted">Forgot their password? Make a new one and send it to them.</p>
+            {temp ? (
+              <p className="mt-2 flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 font-mono text-sm">
+                {temp}
+                <button onClick={() => navigator.clipboard?.writeText(temp)} aria-label="Copy password" className="text-aura-emerald">
+                  <Copy className="h-4 w-4" />
+                </button>
+              </p>
+            ) : (
+              <Button
+                variant="outline"
+                className="mt-2 h-9"
+                disabled={!!busy}
+                onClick={async () => {
+                  const d = await patch({ resetPassword: true }, "New password made. Share it with the seller.", "pw");
+                  if (d?.tempPassword) setTemp(d.tempPassword);
+                }}
+              >
+                Make a new password
+              </Button>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-lg border border-aura-line p-4">
+          <div className="grid gap-3 text-sm sm:grid-cols-4">
+            <Money label="Sales" v={s.earnings.sales} />
+            <Money label="Delivered" v={s.earnings.delivered} />
+            <Money label={`Commission`} v={s.earnings.commission} />
+            <Money label="To pay now" v={s.earnings.balance} strong />
+          </div>
+          <p className="mt-3 text-sm font-semibold text-aura-ink">Record a payout</p>
+          <p className="text-xs text-aura-muted">Pay by bank transfer / UPI first, then record it here so the seller sees it.</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-[120px_minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <input className={`${inputCls} h-9`} type="number" min={0} placeholder="₹ amount" value={payout.amount} onChange={(e) => setPayout({ ...payout, amount: e.target.value })} aria-label="Amount" />
+            <input className={`${inputCls} h-9`} placeholder="Bank / UPI reference" value={payout.reference} onChange={(e) => setPayout({ ...payout, reference: e.target.value })} maxLength={80} aria-label="Reference" />
+            <input className={`${inputCls} h-9`} placeholder="Note (optional)" value={payout.note} onChange={(e) => setPayout({ ...payout, note: e.target.value })} maxLength={200} aria-label="Note" />
+            <Button
+              className="h-9"
+              disabled={!!busy || !(Number(payout.amount) > 0)}
+              onClick={async () => {
+                if (await patch({ payout: { ...payout, amount: Number(payout.amount) } }, "Payout recorded.", "payout")) setPayout({ amount: "", reference: "", note: "" });
+              }}
+            >
+              Record
+            </Button>
+          </div>
+          {s.payouts.length > 0 && (
+            <ul className="mt-3 divide-y divide-aura-line text-sm">
+              {s.payouts.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 py-2">
+                  <span>
+                    {new Date(p.at).toLocaleDateString("en-IN")} · {p.reference || "no reference"}
+                    {p.note ? ` · ${p.note}` : ""}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <b>{formatPrice(p.amount)}</b>
+                    <button onClick={() => patch({ removePayout: p.id }, "Payout removed.", "rm")} aria-label="Remove payout" className="text-red-600">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {error && <p className="text-sm font-medium text-red-600">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function Info({ label, span, children }: { label: string; span?: boolean; children: ReactNode }) {
+  return (
+    <div className={span ? "sm:col-span-2" : ""}>
+      <p className="text-xs font-semibold uppercase tracking-wide text-aura-muted">{label}</p>
+      <p className="mt-0.5 text-aura-ink">{children}</p>
+    </div>
+  );
+}
+
+function Money({ label, v, strong }: { label: string; v: number; strong?: boolean }) {
+  return (
+    <div>
+      <p className="text-xs text-aura-muted">{label}</p>
+      <p className={strong ? "text-lg font-bold text-aura-ink" : "font-semibold text-aura-ink"}>{formatPrice(v)}</p>
+    </div>
+  );
+}

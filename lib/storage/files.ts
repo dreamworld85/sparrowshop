@@ -1,6 +1,7 @@
-import { promises as fs } from "fs";
+import { existsSync, promises as fs } from "fs";
 import path from "path";
 import type { Customer, Order } from "@/data/orders";
+import type { Listing, Seller } from "@/data/sellers";
 import type { Storage, Tx } from "@/lib/storage/types";
 
 /**
@@ -10,6 +11,16 @@ import type { Storage, Tx } from "@/lib/storage/types";
 export const CONTENT_DIR = path.join(process.cwd(), "content");
 export const UPLOAD_DIR = path.join(process.cwd(), "uploads");
 const file = (name: string) => path.join(CONTENT_DIR, name);
+
+/**
+ * Trying the shop on your computer with a copy of the live data: if
+ * content/store.local.json or content/inventory.local.json exists, it is used
+ * instead of the demo file (and never committed, see .gitignore).
+ */
+const own = (name: "store.json" | "inventory.json") => {
+  const local = name.replace(".json", ".local.json");
+  return existsSync(file(local)) ? local : name;
+};
 
 const MIME_BY_EXT: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", avif: "image/avif" };
 
@@ -48,23 +59,29 @@ async function writeJson(name: string, data: unknown, backup = false) {
 
 export const fileStorage: Storage = {
   name: "files",
-  readContentRaw: () => readJson<unknown>("store.json", {}),
-  writeContentRaw: (clean) => locked(() => writeJson("store.json", clean, true)),
-  readInventoryRaw: () => readJson<unknown>("inventory.json", {}),
+  readContentRaw: () => readJson<unknown>(own("store.json"), {}),
+  writeContentRaw: (clean) => locked(() => writeJson(own("store.json"), clean, true)),
+  readInventoryRaw: () => readJson<unknown>(own("inventory.json"), {}),
   readOrders: () => readJson<Order[]>("orders.json", []),
   readCustomers: () => readJson<Customer[]>("customers.json", []),
+  readSellers: () => readJson<Seller[]>("sellers.json", []),
+  readListings: () => readJson<Listing[]>("listings.json", []),
 
   tx(fn, touch) {
     return locked(async () => {
       const db: Tx = {
-        inventory: touch.includes("inventory") ? await readJson<Record<string, number>>("inventory.json", {}) : {},
+        inventory: touch.includes("inventory") ? await readJson<Record<string, number>>(own("inventory.json"), {}) : {},
         orders: touch.includes("orders") ? await readJson<Order[]>("orders.json", []) : [],
         customers: touch.includes("customers") ? await readJson<Customer[]>("customers.json", []) : [],
+        sellers: touch.includes("sellers") ? await readJson<Seller[]>("sellers.json", []) : [],
+        listings: touch.includes("listings") ? await readJson<Listing[]>("listings.json", []) : [],
       };
       const result = await fn(db);
-      if (touch.includes("inventory")) await writeJson("inventory.json", db.inventory);
+      if (touch.includes("inventory")) await writeJson(own("inventory.json"), db.inventory);
       if (touch.includes("orders")) await writeJson("orders.json", db.orders);
       if (touch.includes("customers")) await writeJson("customers.json", db.customers);
+      if (touch.includes("sellers")) await writeJson("sellers.json", db.sellers);
+      if (touch.includes("listings")) await writeJson("listings.json", db.listings);
       return result;
     });
   },

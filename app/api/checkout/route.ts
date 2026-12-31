@@ -1,6 +1,7 @@
 import { notifyOrder } from "@/lib/order-notify";
 import { randomBytes } from "crypto";
-import { tx, readOrders } from "@/lib/content";
+import { tx, readOrders, readSellers } from "@/lib/content";
+import { commissionOf } from "@/data/sellers";
 import { deductStock, expireUnpaid, newOrderId, quoteFor } from "@/lib/shop";
 import { currentCustomer } from "@/lib/customer-auth";
 import { createRazorpayOrder, razorpayKeys } from "@/lib/razorpay";
@@ -72,6 +73,13 @@ export async function POST(req: Request) {
   const keys = await razorpayKeys();
   if (payment === "razorpay" && (!keys || !content.settings.razorpayEnabled)) return bad("Online payment isn't available right now.");
 
+  // marketplace items keep the commission rate that applied when the order was placed
+  const sellerIds = new Set(quote.lines.map((l) => l.sellerId).filter((x): x is string => !!x));
+  const rates = new Map<string, number>();
+  if (sellerIds.size) {
+    for (const s of await readSellers()) if (sellerIds.has(s.id)) rates.set(s.id, commissionOf(s, content.settings.sellerCommission));
+  }
+
   const now = Date.now();
   const result = await tx(
     (db) => {
@@ -85,7 +93,9 @@ export async function POST(req: Request) {
         address,
         ...(billing ? { billing } : {}),
         ...(buyerGstin ? { buyerGstin } : {}),
-        items: quote.lines.map(({ key: _k, available: _a, problem: _p, ...it }) => it),
+        items: quote.lines.map(({ key: _k, available: _a, problem: _p, ...it }) =>
+          it.sellerId ? { ...it, commissionRate: rates.get(it.sellerId) ?? content.settings.sellerCommission } : it
+        ),
         mrpTotal: quote.mrpTotal,
         subtotal: quote.subtotal,
         couponCode: quote.coupon?.code,

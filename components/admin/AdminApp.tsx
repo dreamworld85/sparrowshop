@@ -17,6 +17,8 @@ import {
   FileText,
   ReceiptText,
   Settings2,
+  Store,
+  PackageCheck,
   Shapes,
   TicketPercent,
   Users,
@@ -39,6 +41,8 @@ import SettingsView from "@/components/admin/SettingsView";
 import AppearanceView from "@/components/admin/AppearanceView";
 import PagesView from "@/components/admin/PagesView";
 import TestimonialsView from "@/components/admin/TestimonialsView";
+import SellersView from "@/components/admin/SellersView";
+import SellerProductsView from "@/components/admin/SellerProductsView";
 
 const NAV: { id: View; label: string; icon: typeof Package }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -50,6 +54,8 @@ const NAV: { id: View; label: string; icon: typeof Package }[] = [
   { id: "coupons", label: "Coupons", icon: TicketPercent },
   { id: "testimonials", label: "Testimonials", icon: MessageSquareQuote },
   { id: "customers", label: "Customers", icon: Users },
+  { id: "sellers", label: "Sellers", icon: Store },
+  { id: "sellerProducts", label: "Seller products", icon: PackageCheck },
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "pages", label: "Policy pages", icon: FileText },
   { id: "settings", label: "Settings & payments", icon: Settings2 },
@@ -95,6 +101,7 @@ export default function AdminApp({
   const [stockSave, setStockSave] = useState<SaveState>("saved");
   const pendingStock = useRef<Inventory>({});
   const [pendingOrders, setPendingOrders] = useState(0);
+  const [market, setMarket] = useState({ sellers: 0, products: 0 });
   const [content, setContent] = useState(initial);
   const [save, setSave] = useState<SaveState>("saved");
   const [view, setView] = useState<View>("overview");
@@ -220,6 +227,8 @@ export default function AdminApp({
       if (!r.ok) return;
       const list = (await r.json()) as { status: string }[];
       setPendingOrders(list.filter((o) => o.status === "placed" || o.status === "confirmed" || o.status === "packed").length);
+      const m = await fetch("/api/admin/marketplace", { cache: "no-store" }).catch(() => null);
+      if (m?.ok) setMarket(await m.json());
     } catch {
       /* offline */
     }
@@ -314,6 +323,8 @@ export default function AdminApp({
               >
                 {n.label}
                 {n.id === "orders" && pendingOrders > 0 && <span className="ml-1.5 rounded-full bg-aura-terracotta px-1.5 text-[11px] text-white">{pendingOrders}</span>}
+                {n.id === "sellers" && market.sellers > 0 && <span className="ml-1.5 rounded-full bg-aura-terracotta px-1.5 text-[11px] text-white">{market.sellers}</span>}
+                {n.id === "sellerProducts" && market.products > 0 && <span className="ml-1.5 rounded-full bg-aura-terracotta px-1.5 text-[11px] text-white">{market.products}</span>}
               </button>
             ))}
           </nav>
@@ -348,6 +359,10 @@ export default function AdminApp({
                     {n.id === "orders" && pendingOrders > 0 && (
                       <span className="rounded-full bg-aura-terracotta px-2 py-0.5 text-[11px] font-bold text-white">{pendingOrders}</span>
                     )}
+                    {n.id === "sellers" && market.sellers > 0 && <span className="rounded-full bg-aura-terracotta px-2 py-0.5 text-[11px] font-bold text-white">{market.sellers}</span>}
+                    {n.id === "sellerProducts" && market.products > 0 && (
+                      <span className="rounded-full bg-aura-terracotta px-2 py-0.5 text-[11px] font-bold text-white">{market.products}</span>
+                    )}
                   </button>
                 );
               })}
@@ -379,6 +394,8 @@ export default function AdminApp({
             {view === "appearance" && <AppearanceView />}
             {view === "pages" && <PagesView />}
             {view === "settings" && <SettingsView />}
+            {view === "sellers" && <SellersView />}
+            {view === "sellerProducts" && <SellerProductsView />}
           </main>
         </div>
 

@@ -290,6 +290,11 @@ export default function ProductDetail({
           <div className="mt-2">
             <Rating product={p} />
           </div>
+          {p.soldBy && (
+            <p className="mt-1.5 text-sm text-aura-muted">
+              Sold by <span className="font-semibold text-aura-ink">{p.soldBy}</span>
+            </p>
+          )}
           {p.description && <p className="mt-3 text-[15px] leading-6 text-aura-ink/80">{p.description}</p>}
 
           <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">

@@ -1,10 +1,20 @@
-import { readContent, readInventory, readOrders } from "@/lib/content";
-import { toStorefront } from "@/data/products";
+import { readContent, readInventory, readListings, readOrders, readSellers } from "@/lib/content";
+import { toStorefront, type Product, type StoreContent } from "@/data/products";
 import { computeQuote, type CartLine, type Order, type PaymentMethod } from "@/data/orders";
 
-/** Everything the shop pages need, read fresh from disk. */
+/** Approved products of approved marketplace sellers, as shop products */
+export async function sellerProducts(): Promise<Product[]> {
+  const [sellers, listings] = await Promise.all([readSellers(), readListings()]);
+  const ok = new Map(sellers.filter((s) => s.status === "approved").map((s) => [s.id, s]));
+  return listings
+    .filter((l) => l.live && !l.paused && ok.has(l.sellerId))
+    .map((l) => ({ ...l.live!, id: l.id, status: "live" as const, sellerId: l.sellerId, soldBy: ok.get(l.sellerId)!.storeName }));
+}
+
+/** Everything the shop pages need, read fresh from disk. Seller products sit alongside EVERSELL's own. */
 export async function loadShop() {
-  const [content, inventory] = await Promise.all([readContent(), readInventory()]);
+  const [own, inventory, fromSellers] = await Promise.all([readContent(), readInventory(), sellerProducts()]);
+  const content: StoreContent = fromSellers.length ? { ...own, products: [...own.products, ...fromSellers] } : own;
   return { content, inventory, storefront: toStorefront(content, inventory) };
 }
 

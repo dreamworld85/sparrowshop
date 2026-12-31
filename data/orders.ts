@@ -69,6 +69,12 @@ export interface OrderItem {
   gstRate?: number;
   /** The buyer's review, written after delivery */
   review?: ItemReview;
+  /** Marketplace seller who sells and ships this item (not set = EVERSELL) */
+  sellerId?: string;
+  /** Commission % EVERSELL keeps on this item, fixed when the order is placed */
+  commissionRate?: number;
+  /** The seller's packing / shipping progress for this item */
+  fulfil?: { status: "packed" | "shipped" | "delivered"; at: number; courier?: string; number?: string; url?: string };
 }
 
 /** A buyer's review of one item. Shown in the product's testimonials once the admin approves it. */
@@ -246,6 +252,7 @@ export function computeQuote(
       sku: (v?.sku || p.sku || "").trim() || undefined,
       hsn: p.hsn || undefined,
       gstRate: p.gstRate,
+      ...(p.sellerId ? { sellerId: p.sellerId } : {}),
       available,
       problem: available <= 0 ? "Out of stock" : qty > available ? `Only ${available} left` : undefined,
     });

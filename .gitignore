@@ -6,6 +6,9 @@ content/*.tmp
 content/.secret
 content/customers.json
 content/orders.json
+content/sellers.json
+content/listings.json
+content/*.local.json
 content/store.backup.json
 next-env.d.ts
 node_modules

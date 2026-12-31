@@ -113,6 +113,10 @@ export interface Product {
   createdAt?: number;
   /** The same product on other marketplaces ("Buy on Amazon" etc.). Empty = not shown. */
   links?: MarketLinks;
+  /** Set on products listed by a marketplace seller (see data/sellers.ts) */
+  sellerId?: string;
+  /** The seller's store name, shown as "Sold by …" (shop only) */
+  soldBy?: string;
   /** This product never adds a delivery charge */
   freeShipping?: boolean;
   /** This product's own delivery charge for Kerala pincodes (₹). Not set = the store's Kerala charge */
@@ -268,6 +272,10 @@ export interface Settings {
   showDeliveryBox: boolean;
   /** Shop: list main categories that have no live products yet */
   showEmptyCategories: boolean;
+  /** Marketplace: default commission % EVERSELL keeps on seller sales */
+  sellerCommission: number;
+  /** Marketplace: show "Sell on EVERSELL" and accept new seller sign-ups */
+  sellerSignups: boolean;
 }
 
 export interface StoreContent {
@@ -384,6 +392,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showOffersBox: true,
   showDeliveryBox: true,
   showEmptyCategories: false,
+  sellerCommission: 10,
+  sellerSignups: true,
 };
 
 export const INDIAN_STATES = [
@@ -860,6 +870,8 @@ export function normalizeContent(raw: unknown): StoreContent {
     showOffersBox: st.showOffersBox !== false,
     showDeliveryBox: st.showDeliveryBox !== false,
     showEmptyCategories: st.showEmptyCategories === true,
+    sellerCommission: st.sellerCommission === undefined ? 10 : Math.round(num(st.sellerCommission, 0, 90) * 10) / 10,
+    sellerSignups: st.sellerSignups !== false,
   };
 
   return {
@@ -938,3 +950,6 @@ export const bannerBadgeStyle = (b: Banner): { background?: string; color?: stri
   ...(b.badgeText ? { color: b.badgeText } : {}),
 });
 
+
+/** The product cleaner, for seller products (data/sellers.ts) */
+export const normalizeProductInput = (p: unknown): Product => normalizeProduct(p);
