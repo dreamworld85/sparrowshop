@@ -301,7 +301,26 @@ export interface StoreContent {
   testimonials: Testimonial[];
   /** Banner at the top of the marketplace seller dashboard (Admin → Sellers) */
   sellerBanner: SellerBanner;
+  /** "How it works" picture on the Sell on EVERSELL page (Admin → Sellers) */
+  sellGuide: SellGuide;
 }
+
+export interface SellGuide {
+  active: boolean;
+  /** wide picture for computers and tablets */
+  image: string;
+  /** tall picture for phones; empty = use the wide one */
+  mobileImage: string;
+  /** what the picture says, for screen readers */
+  alt: string;
+}
+
+export const DEFAULT_SELL_GUIDE: SellGuide = {
+  active: true,
+  image: "/marketplace/sell-how-it-works.svg",
+  mobileImage: "/marketplace/sell-how-it-works-mobile.svg",
+  alt: "How selling works: you list products, we check and publish them, shoppers order and pay, you pack and ship, and you get paid to your bank.",
+};
 
 export interface SellerBanner {
   active: boolean;
@@ -912,6 +931,7 @@ export function normalizeContent(raw: unknown): StoreContent {
     seller: normalizeSeller(r.seller),
     testimonials: normalizeTestimonials(r.testimonials, new Set(products.map((p) => p.id))),
     sellerBanner: normalizeSellerBanner(r.sellerBanner),
+    sellGuide: normalizeSellGuide(r.sellGuide),
   };
 }
 
@@ -990,5 +1010,17 @@ function normalizeSellerBanner(raw: unknown): SellerBanner {
     title: t(b.title, 80, DEFAULT_SELLER_BANNER.title),
     text: t(b.text, 240, DEFAULT_SELLER_BANNER.text),
     cta: t(b.cta, 30, DEFAULT_SELLER_BANNER.cta),
+  };
+}
+
+function normalizeSellGuide(raw: unknown): SellGuide {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_SELL_GUIDE };
+  const b = raw as Record<string, unknown>;
+  const t = (v: unknown, max: number, d: string) => (typeof v === "string" ? v.trim().slice(0, max) : d);
+  return {
+    active: b.active !== false,
+    image: t(b.image, 300, DEFAULT_SELL_GUIDE.image),
+    mobileImage: t(b.mobileImage, 300, DEFAULT_SELL_GUIDE.mobileImage),
+    alt: t(b.alt, 300, DEFAULT_SELL_GUIDE.alt),
   };
 }

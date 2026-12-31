@@ -17,7 +17,7 @@ const STEPS = [
 ];
 
 export default async function SellPage() {
-  const [{ settings }, seller] = await Promise.all([readContent(), currentSeller()]);
+  const [{ settings, sellGuide: guide }, seller] = await Promise.all([readContent(), currentSeller()]);
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
       <div className="max-w-2xl">
@@ -28,17 +28,25 @@ export default async function SellPage() {
         </p>
       </div>
 
-      <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map((s, i) => (
-          <li key={s.title} className="rounded-xl border border-black/5 bg-white p-4">
-            <s.icon className="h-6 w-6 text-aura-emerald" />
-            <p className="mt-2 font-semibold text-aura-ink">
-              {i + 1}. {s.title}
-            </p>
-            <p className="mt-1 text-sm leading-6 text-aura-muted">{s.text}</p>
-          </li>
-        ))}
-      </ol>
+      {guide.active && guide.image ? (
+        <picture className="mt-8 block">
+          {guide.mobileImage && <source media="(max-width: 639px)" srcSet={guide.mobileImage} />}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={guide.image} alt={guide.alt} className="h-auto w-full rounded-2xl border border-black/5 bg-white" />
+        </picture>
+      ) : (
+        <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map((s, i) => (
+            <li key={s.title} className="rounded-xl border border-black/5 bg-white p-4">
+              <s.icon className="h-6 w-6 text-aura-emerald" />
+              <p className="mt-2 font-semibold text-aura-ink">
+                {i + 1}. {s.title}
+              </p>
+              <p className="mt-1 text-sm leading-6 text-aura-muted">{s.text}</p>
+            </li>
+          ))}
+        </ol>
+      )}
 
       <div className="mt-10">
         {seller ? (

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Copy, LoaderCircle, Search, Trash2 } from "lucide-react";
 import { Button, Field, ImageDrop, Modal, Toggle, inputCls } from "@/components/admin/ui";
 import { useAdmin } from "@/components/admin/AdminContext";
-import { DEFAULT_SELLER_BANNER, formatPrice } from "@/data/products";
+import { DEFAULT_SELL_GUIDE, DEFAULT_SELLER_BANNER, formatPrice } from "@/data/products";
 import { SELLER_STATUS_LABEL, type SellerSelf, type SellerStatus } from "@/data/sellers";
 
 type Row = SellerSelf & {
@@ -85,6 +85,8 @@ export default function SellersView() {
       </section>
 
       <BannerEditor />
+
+      <SellGuideEditor />
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative w-full max-w-xs">
@@ -395,6 +397,52 @@ function BannerEditor() {
             )}
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/** The "how it works" picture on the public Sell on EVERSELL page */
+function SellGuideEditor() {
+  const { content, update, library } = useAdmin();
+  const g = content.sellGuide;
+  const set = (patch: Partial<typeof g>) => update((d) => void Object.assign(d.sellGuide, patch));
+  return (
+    <section className="rounded-xl border border-black/5 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-aura-ink">&ldquo;Sell on EVERSELL&rdquo; page picture</p>
+          <p className="text-xs text-aura-muted">
+            Shown under the heading on the{" "}
+            <a href="/sell" target="_blank" rel="noreferrer" className="font-semibold text-aura-emerald hover:underline">
+              sell page
+            </a>
+            , in place of the four step boxes. Turn it off to show the step boxes again.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button type="button" className="text-xs font-semibold text-aura-emerald hover:underline" onClick={() => set({ ...DEFAULT_SELL_GUIDE })}>
+            Use the default
+          </button>
+          <Toggle label="Show sell page picture" checked={g.active} onChange={(v) => set({ active: v })} onLabel="Shown" offLabel="Hidden" />
+        </div>
+      </div>
+      <div className={`mt-4 grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] ${g.active ? "" : "opacity-60"}`}>
+        <div>
+          <span className="mb-1.5 block text-sm font-semibold text-aura-ink">Computer picture</span>
+          <ImageDrop value={g.image} onChange={(v) => set({ image: v })} category="" library={library} className="aspect-[16/5]" label="Sell page picture" />
+          <p className="mt-1 text-xs text-aura-muted">Wide, about 1600 × 500.</p>
+        </div>
+        <div className="max-w-[200px]">
+          <span className="mb-1.5 block text-sm font-semibold text-aura-ink">Phone picture</span>
+          <ImageDrop value={g.mobileImage} onChange={(v) => set({ mobileImage: v })} category="" library={library} className="aspect-[3/5]" label="Sell page phone picture" />
+          <p className="mt-1 text-xs text-aura-muted">Tall, about 720 × 1200. Leave empty to use the computer picture.</p>
+        </div>
+      </div>
+      <div className="mt-4">
+        <Field label="What the picture says" hint="Read out to shoppers who use a screen reader.">
+          <input className={inputCls} value={g.alt} onChange={(e) => set({ alt: e.target.value })} maxLength={300} />
+        </Field>
       </div>
     </section>
   );
