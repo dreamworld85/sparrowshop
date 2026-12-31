@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BadgeCheck, Check, EyeOff, LoaderCircle, Star, Trash2 } from "lucide-react";
 import SmartImage from "@/components/SmartImage";
 import { useAdmin } from "@/components/admin/AdminContext";
+import { Toggle } from "@/components/admin/ui";
 
 interface AdminReview {
   orderId: string;
@@ -38,7 +39,7 @@ const when = (t: number) => new Date(t).toLocaleDateString("en-IN", { day: "nume
 
 /** Reviews written by buyers after delivery. Nothing shows on the site until it's approved here. */
 export default function CustomerReviews() {
-  const { notify, ask } = useAdmin();
+  const { notify, ask, content, update } = useAdmin();
   const [list, setList] = useState<AdminReview[] | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("pending");
   const [busy, setBusy] = useState("");
@@ -84,7 +85,19 @@ export default function CustomerReviews() {
         <h2 className="flex items-center gap-2 font-bold text-aura-ink">
           <BadgeCheck className="h-4 w-4 text-aura-emerald" /> Customer reviews
         </h2>
-        <p className="text-xs text-aura-muted">From buyers after delivery · shown with a &ldquo;Verified buyer&rdquo; badge once you publish them</p>
+        <p className="text-xs text-aura-muted">
+          From buyers after delivery · shown under &ldquo;What our customers say&rdquo; with a &ldquo;Verified buyer&rdquo; badge, and counted in the product&rsquo;s stars
+        </p>
+        <label className="flex items-center gap-2 text-xs font-semibold text-aura-ink">
+          Publish right away
+          <Toggle
+            label="Publish buyer reviews right away"
+            checked={content.settings.reviewsAutoPublish}
+            onChange={(v) => update((d) => void (d.settings.reviewsAutoPublish = v))}
+            onLabel="On"
+            offLabel="Off"
+          />
+        </label>
         <div className="ml-auto flex gap-1 rounded-lg bg-aura-canvas p-1 text-sm font-semibold">
           {TABS.map((t) => (
             <button

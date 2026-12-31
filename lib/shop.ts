@@ -1,5 +1,6 @@
 import { readContent, readInventory, readListings, readOrders, readSellers } from "@/lib/content";
 import { toStorefront, type Product, type StoreContent } from "@/data/products";
+import { reviewStats } from "@/lib/reviews";
 import { computeQuote, type CartLine, type Order, type PaymentMethod } from "@/data/orders";
 
 /** Approved products of approved marketplace sellers, as shop products */
@@ -13,8 +14,15 @@ export async function sellerProducts(): Promise<Product[]> {
 
 /** Everything the shop pages need, read fresh from disk. Seller products sit alongside EVERSELL's own. */
 export async function loadShop() {
-  const [own, inventory, fromSellers] = await Promise.all([readContent(), readInventory(), sellerProducts()]);
-  const content: StoreContent = fromSellers.length ? { ...own, products: [...own.products, ...fromSellers] } : own;
+  const [own, inventory, fromSellers, orders] = await Promise.all([readContent(), readInventory(), sellerProducts(), readOrders().catch(() => [])]);
+  // products with published buyer reviews show their real stars and review count
+  const stats = reviewStats(orders);
+  const withStats = (p: Product): Product => {
+    const s = stats.get(p.id);
+    return s ? { ...p, rating: s.rating, reviews: s.count } : p;
+  };
+  const products = [...own.products, ...fromSellers].map(withStats);
+  const content: StoreContent = { ...own, products };
   return { content, inventory, storefront: toStorefront(content, inventory) };
 }
 

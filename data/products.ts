@@ -276,6 +276,8 @@ export interface Settings {
   sellerCommission: number;
   /** Marketplace: show "Sell on EVERSELL" and accept new seller sign-ups */
   sellerSignups: boolean;
+  /** Buyer reviews appear on the product page right away (off = they wait for admin approval) */
+  reviewsAutoPublish: boolean;
 }
 
 export interface StoreContent {
@@ -394,6 +396,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showEmptyCategories: false,
   sellerCommission: 10,
   sellerSignups: true,
+  reviewsAutoPublish: true,
 };
 
 export const INDIAN_STATES = [
@@ -872,6 +875,7 @@ export function normalizeContent(raw: unknown): StoreContent {
     showEmptyCategories: st.showEmptyCategories === true,
     sellerCommission: st.sellerCommission === undefined ? 10 : Math.round(num(st.sellerCommission, 0, 90) * 10) / 10,
     sellerSignups: st.sellerSignups !== false,
+    reviewsAutoPublish: st.reviewsAutoPublish !== false,
   };
 
   return {

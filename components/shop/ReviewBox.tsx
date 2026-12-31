@@ -90,7 +90,7 @@ export default function ReviewBox({
     if (!r.ok || !d.review) return setError(d.error || "Couldn’t save your review.");
     setReview(d.review);
     setOpen(false);
-    notify("Thanks for your review! It will appear on the product page once approved.");
+    notify(d.review.status === "approved" ? "Thanks for your review! It's now on the product page." : "Thanks for your review! It will appear on the product page once approved.");
   };
 
   const remove = async () => {

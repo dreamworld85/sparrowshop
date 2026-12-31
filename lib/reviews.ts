@@ -29,6 +29,20 @@ export async function approvedReviews(): Promise<Testimonial[]> {
   return out.sort((a, b) => b.at - a.at).map(({ at: _at, ...t }) => t);
 }
 
+/** Real star rating and review count per product, from published buyer reviews */
+export function reviewStats(orders: Order[]): Map<string, { rating: number; count: number }> {
+  const sum = new Map<string, { total: number; count: number }>();
+  for (const o of orders)
+    for (const it of o.items) {
+      if (it.review?.status !== "approved") continue;
+      const s = sum.get(it.productId) ?? { total: 0, count: 0 };
+      s.total += it.review.rating;
+      s.count += 1;
+      sum.set(it.productId, s);
+    }
+  return new Map([...sum].map(([id, s]) => [id, { rating: Math.round((s.total / s.count) * 10) / 10, count: s.count }]));
+}
+
 export interface AdminReview {
   orderId: string;
   item: number;

@@ -1,10 +1,11 @@
-import { deleteMedia, tx } from "@/lib/content";
+import { deleteMedia, readContent, tx } from "@/lib/content";
 import { REVIEW_MAX_IMAGES, REVIEW_MAX_TEXT, shortName, type ItemReview } from "@/data/orders";
 import { isReviewPhoto } from "@/lib/reviews";
 
 /**
  * A buyer writes (or changes) the review of one item in a delivered order.
- * Body: { orderId, key, item, rating, text, images, name }. New or changed reviews wait for the admin's approval.
+ * Body: { orderId, key, item, rating, text, images, name }. New or changed reviews go live at once,
+ * or wait for the admin's approval when "Publish reviews right away" is off.
  */
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
@@ -16,6 +17,7 @@ export async function POST(req: Request) {
   if (!(rating >= 1 && rating <= 5)) return Response.json({ error: "Please choose 1 to 5 stars." }, { status: 400 });
   if (text.length < 3 && !images.length) return Response.json({ error: "Please write a few words about the product." }, { status: 400 });
 
+  const { settings } = await readContent();
   const res = await tx((db) => {
     const o = db.orders.find((x) => x.id === b.orderId && x.accessKey === b.key);
     if (!o) return { error: "Order not found.", status: 404 };
@@ -30,7 +32,8 @@ export async function POST(req: Request) {
       name: name || shortName(o.customer.name),
       place: (o.address.city ?? "").trim().slice(0, 40),
       at: Date.now(),
-      status: "pending",
+      // a review the admin hid stays hidden when the buyer edits it
+      status: it.review?.status === "hidden" ? "hidden" : settings.reviewsAutoPublish ? "approved" : "pending",
     };
     it.review = review;
     return { ok: true as const, review, dropped: old.filter((u) => !images.includes(u)) };
