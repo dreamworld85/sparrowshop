@@ -35,6 +35,7 @@ export async function sellerDashboard(seller: Seller) {
       .map((c) => ({ id: c.id, label: c.label, parent: c.parent })),
     maxQty: content.settings.maxQtyPerItem,
     banner: content.sellerBanner,
+    notice: content.sellerNotice,
   };
 }
 export type SellerDashboard = Awaited<ReturnType<typeof sellerDashboard>>;

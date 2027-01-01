@@ -6,6 +6,7 @@ import {
   ClipboardList,
   ExternalLink,
   Hourglass,
+  Info,
   LayoutDashboard,
   LoaderCircle,
   LogOut,
@@ -115,6 +116,7 @@ export default function SellerApp({ initial, appearance, brandName }: { initial:
 
       {!approved ? (
         <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+          <SellerNotice notice={data.notice} />
           <SellerBanner banner={data.banner} />
           <StatusCard status={s.status} note={s.statusNote} brandName={brandName} />
           <ProfileView data={data} onSaved={(m) => (say(m), refresh())} />
@@ -142,6 +144,7 @@ export default function SellerApp({ initial, appearance, brandName }: { initial:
             </p>
           </aside>
           <main className="min-w-0 flex-1">
+            <SellerNotice notice={data.notice} className="mb-5" />
             {tab === "overview" && <OverviewView data={data} go={go} />}
             {tab === "products" && <ProductsView data={data} refresh={refresh} say={say} />}
             {tab === "inventory" && <InventoryView data={data} refresh={refresh} say={say} />}
@@ -189,6 +192,17 @@ function Stat({ label, value, sub, onClick }: { label: string; value: string | n
       <p className="mt-1 text-2xl font-bold text-aura-ink">{value}</p>
       {sub && <p className="text-xs text-aura-muted">{sub}</p>}
     </button>
+  );
+}
+
+/** The notice bar set in Admin → Sellers, e.g. about GST in prices */
+function SellerNotice({ notice, className = "" }: { notice: SellerDashboard["notice"]; className?: string }) {
+  if (!notice.active || !notice.text) return null;
+  return (
+    <div role="note" className={`flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950 ${className}`}>
+      <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+      <p>{notice.text}</p>
+    </div>
   );
 }
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Copy, LoaderCircle, Search, Trash2 } from "lucide-react";
 import { Button, Field, ImageDrop, Modal, Toggle, inputCls } from "@/components/admin/ui";
 import { useAdmin } from "@/components/admin/AdminContext";
-import { DEFAULT_SELL_BANNER, DEFAULT_SELL_GUIDE, DEFAULT_SELLER_BANNER, formatPrice } from "@/data/products";
+import { DEFAULT_SELL_BANNER, DEFAULT_SELL_GUIDE, DEFAULT_SELLER_BANNER, DEFAULT_SELLER_NOTICE, formatPrice } from "@/data/products";
 import { SELLER_STATUS_LABEL, type SellerSelf, type SellerStatus } from "@/data/sellers";
 
 type Row = SellerSelf & {
@@ -46,6 +46,20 @@ export default function SellersView() {
   }, [rows, q, filter]);
   const waiting = (rows ?? []).filter((s) => s.status === "pending").length;
   const current = rows?.find((s) => s.id === open) ?? null;
+  const ownRate = (rows ?? []).filter((s) => s.commission !== undefined && s.commission !== null);
+  const [resetting, setResetting] = useState(false);
+  const resetRates = async () => {
+    if (!window.confirm(`Use the default ${content.settings.sellerCommission}% for all ${ownRate.length} seller(s) that have their own rate? Orders already placed keep their rate.`)) return;
+    setResetting(true);
+    let failed = 0;
+    for (const s of ownRate) {
+      const r = await fetch(`/api/admin/sellers/${s.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ commission: null }) }).catch(() => null);
+      if (!r?.ok) failed++;
+    }
+    setResetting(false);
+    notify(failed ? `${failed} seller(s) couldn't be changed. Please try again.` : "All sellers now use the default commission.");
+    load();
+  };
 
   return (
     <div className="space-y-5">
@@ -63,6 +77,14 @@ export default function SellersView() {
         <div>
           <p className="text-sm font-semibold text-aura-ink">Marketplace settings</p>
           <p className="text-xs text-aura-muted">The default commission applies to sellers without their own rate. It is fixed on each order when it&rsquo;s placed.</p>
+          {ownRate.length > 0 && (
+            <p className="mt-1 text-xs text-aura-ink">
+              {ownRate.length} seller{ownRate.length > 1 ? "s have their own rate" : " has an own rate"}.{" "}
+              <button type="button" disabled={resetting} onClick={resetRates} className="font-semibold text-aura-emerald hover:underline disabled:opacity-50">
+                {resetting ? "Changing…" : `Use ${content.settings.sellerCommission}% for all sellers`}
+              </button>
+            </p>
+          )}
         </div>
         <label className="flex items-center gap-2 text-sm text-aura-ink">
           Default commission
@@ -83,6 +105,8 @@ export default function SellersView() {
           <Toggle label="Accept new sellers" checked={content.settings.sellerSignups} onChange={(v) => update((d) => void (d.settings.sellerSignups = v))} onLabel="Open" offLabel="Closed" />
         </label>
       </section>
+
+      <NoticeEditor />
 
       <BannerEditor />
 
@@ -495,6 +519,30 @@ function SellTopBannerEditor() {
           <input className={inputCls} value={b.alt} onChange={(e) => set({ alt: e.target.value })} maxLength={300} />
         </Field>
       </div>
+    </section>
+  );
+}
+
+/** The notice bar at the top of every seller's dashboard */
+function NoticeEditor() {
+  const { content, update } = useAdmin();
+  const n = content.sellerNotice;
+  const set = (patch: Partial<typeof n>) => update((d) => void Object.assign(d.sellerNotice, patch));
+  return (
+    <section className="rounded-xl border border-black/5 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-aura-ink">Notice to sellers</p>
+          <p className="text-xs text-aura-muted">A yellow bar at the top of every seller&rsquo;s dashboard, on every page of it.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button type="button" className="text-xs font-semibold text-aura-emerald hover:underline" onClick={() => set({ ...DEFAULT_SELLER_NOTICE })}>
+            Use the default
+          </button>
+          <Toggle label="Show notice to sellers" checked={n.active} onChange={(v) => set({ active: v })} onLabel="Shown" offLabel="Hidden" />
+        </div>
+      </div>
+      <textarea className={`${inputCls} mt-3 h-20 py-2 ${n.active ? "" : "opacity-60"}`} value={n.text} onChange={(e) => set({ text: e.target.value })} maxLength={400} aria-label="Notice text" />
     </section>
   );
 }

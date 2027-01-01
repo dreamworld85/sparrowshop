@@ -305,7 +305,19 @@ export interface StoreContent {
   sellGuide: SellGuide;
   /** Banner at the very top of the Sell on EVERSELL page (Admin → Sellers) */
   sellBanner: SellBanner;
+  /** Notice bar at the top of every seller's dashboard (Admin → Sellers) */
+  sellerNotice: SellerNotice;
 }
+
+export interface SellerNotice {
+  active: boolean;
+  text: string;
+}
+
+export const DEFAULT_SELLER_NOTICE: SellerNotice = {
+  active: true,
+  text: "All prices must include GST. Shoppers pay exactly the price you enter, and no GST is added at checkout. Please check your products and update any price that doesn't include GST.",
+};
 
 export interface SellBanner {
   active: boolean;
@@ -456,7 +468,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showOffersBox: true,
   showDeliveryBox: true,
   showEmptyCategories: false,
-  sellerCommission: 10,
+  sellerCommission: 2,
   sellerSignups: true,
   reviewsAutoPublish: true,
 };
@@ -935,7 +947,7 @@ export function normalizeContent(raw: unknown): StoreContent {
     showOffersBox: st.showOffersBox !== false,
     showDeliveryBox: st.showDeliveryBox !== false,
     showEmptyCategories: st.showEmptyCategories === true,
-    sellerCommission: st.sellerCommission === undefined ? 10 : Math.round(num(st.sellerCommission, 0, 90) * 10) / 10,
+    sellerCommission: st.sellerCommission === undefined ? 2 : Math.round(num(st.sellerCommission, 0, 90) * 10) / 10,
     sellerSignups: st.sellerSignups !== false,
     reviewsAutoPublish: st.reviewsAutoPublish !== false,
   };
@@ -955,6 +967,7 @@ export function normalizeContent(raw: unknown): StoreContent {
     sellerBanner: normalizeSellerBanner(r.sellerBanner),
     sellGuide: normalizeSellGuide(r.sellGuide),
     sellBanner: normalizeSellBanner(r.sellBanner),
+    sellerNotice: normalizeSellerNotice(r.sellerNotice),
   };
 }
 
@@ -1061,5 +1074,14 @@ function normalizeSellBanner(raw: unknown): SellBanner {
     mobileImage: t(b.mobileImage, 300, DEFAULT_SELL_BANNER.mobileImage),
     link,
     alt: t(b.alt, 300, DEFAULT_SELL_BANNER.alt),
+  };
+}
+
+function normalizeSellerNotice(raw: unknown): SellerNotice {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_SELLER_NOTICE };
+  const b = raw as Record<string, unknown>;
+  return {
+    active: b.active !== false,
+    text: typeof b.text === "string" ? b.text.trim().slice(0, 400) : DEFAULT_SELLER_NOTICE.text,
   };
 }

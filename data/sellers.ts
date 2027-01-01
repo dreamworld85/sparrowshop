@@ -112,7 +112,7 @@ export interface Listing {
 
 export const LISTING_PREFIX = "sp-";
 export const MAX_LISTINGS_PER_SELLER = 500;
-export const DEFAULT_COMMISSION = 10;
+export const DEFAULT_COMMISSION = 2;
 
 /** Product fields whose change needs another review (everything else: price, MRP, stock) */
 const REVIEWED: (keyof Product)[] = [

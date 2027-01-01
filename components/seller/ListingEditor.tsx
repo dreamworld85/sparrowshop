@@ -281,12 +281,15 @@ export default function ListingEditor({
             </div>
           ))}
 
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
+            Enter every price <b>including GST</b>. Shoppers pay exactly this price; no GST is added at checkout.
+          </p>
           {variants.length === 0 ? (
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              <Field label="Selling price (₹)">
+              <Field label="Selling price incl. GST (₹)">
                 <input className={inputCls} type="number" min={0} value={p.price || ""} onChange={(e) => set({ price: Number(e.target.value) })} />
               </Field>
-              <Field label="MRP (₹)" hint="The price before discount.">
+              <Field label="MRP incl. GST (₹)" hint="The price before discount.">
                 <input className={inputCls} type="number" min={0} value={p.mrp || ""} onChange={(e) => set({ mrp: Number(e.target.value) })} />
               </Field>
               <Field label="Stock">
@@ -299,8 +302,8 @@ export default function ListingEditor({
                 <thead className="text-left text-xs text-aura-muted">
                   <tr>
                     <th className="py-1.5 font-semibold">Option</th>
-                    <th className="py-1.5 font-semibold">Price ₹</th>
-                    <th className="py-1.5 font-semibold">MRP ₹</th>
+                    <th className="py-1.5 font-semibold">Price ₹ incl. GST</th>
+                    <th className="py-1.5 font-semibold">MRP ₹ incl. GST</th>
                     <th className="py-1.5 font-semibold">SKU</th>
                     <th className="py-1.5 font-semibold">Stock</th>
                   </tr>
