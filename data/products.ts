@@ -303,7 +303,29 @@ export interface StoreContent {
   sellerBanner: SellerBanner;
   /** "How it works" picture on the Sell on EVERSELL page (Admin → Sellers) */
   sellGuide: SellGuide;
+  /** Banner at the very top of the Sell on EVERSELL page (Admin → Sellers) */
+  sellBanner: SellBanner;
 }
+
+export interface SellBanner {
+  active: boolean;
+  /** wide picture for computers and tablets */
+  image: string;
+  /** picture for phones; empty = use the wide one */
+  mobileImage: string;
+  /** where a click goes: "#apply" (the form), a page like /products, or a full https:// link; empty = no link */
+  link: string;
+  /** what the banner says, for screen readers */
+  alt: string;
+}
+
+export const DEFAULT_SELL_BANNER: SellBanner = {
+  active: true,
+  image: "/marketplace/sell-top-banner.svg",
+  mobileImage: "/marketplace/sell-top-banner-mobile.svg",
+  link: "#apply",
+  alt: "Start selling on EVERSELL: reach shoppers across India. Apply now.",
+};
 
 export interface SellGuide {
   active: boolean;
@@ -932,6 +954,7 @@ export function normalizeContent(raw: unknown): StoreContent {
     testimonials: normalizeTestimonials(r.testimonials, new Set(products.map((p) => p.id))),
     sellerBanner: normalizeSellerBanner(r.sellerBanner),
     sellGuide: normalizeSellGuide(r.sellGuide),
+    sellBanner: normalizeSellBanner(r.sellBanner),
   };
 }
 
@@ -1022,5 +1045,21 @@ function normalizeSellGuide(raw: unknown): SellGuide {
     image: t(b.image, 300, DEFAULT_SELL_GUIDE.image),
     mobileImage: t(b.mobileImage, 300, DEFAULT_SELL_GUIDE.mobileImage),
     alt: t(b.alt, 300, DEFAULT_SELL_GUIDE.alt),
+  };
+}
+
+function normalizeSellBanner(raw: unknown): SellBanner {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_SELL_BANNER };
+  const b = raw as Record<string, unknown>;
+  const t = (v: unknown, max: number, d: string) => (typeof v === "string" ? v.trim().slice(0, max) : d);
+  let link = t(b.link, 300, DEFAULT_SELL_BANNER.link);
+  // only in-page anchors, site pages and http(s) links; never javascript: and the like
+  if (link && !/^(#[\w-]+|\/(?!\/)\S*|https?:\/\/\S+)$/i.test(link)) link = "";
+  return {
+    active: b.active !== false,
+    image: t(b.image, 300, DEFAULT_SELL_BANNER.image),
+    mobileImage: t(b.mobileImage, 300, DEFAULT_SELL_BANNER.mobileImage),
+    link,
+    alt: t(b.alt, 300, DEFAULT_SELL_BANNER.alt),
   };
 }

@@ -4,7 +4,7 @@ import { BadgeCheck, PackageCheck, Store, Wallet } from "lucide-react";
 import SellerSignup from "@/components/seller/SellerSignup";
 import { readContent } from "@/lib/content";
 import { currentSeller } from "@/lib/seller-auth";
-import { brand } from "@/data/products";
+import { brand, type SellBanner } from "@/data/products";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: `Sell on ${brand.name}`, description: `List your products on ${brand.name} and reach shoppers across India.` };
@@ -17,10 +17,12 @@ const STEPS = [
 ];
 
 export default async function SellPage() {
-  const [{ settings, sellGuide: guide }, seller] = await Promise.all([readContent(), currentSeller()]);
+  const [{ settings, sellGuide: guide, sellBanner: top }, seller] = await Promise.all([readContent(), currentSeller()]);
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
-      <div className="max-w-2xl">
+      {top.active && top.image && <SellTopBanner banner={top} />}
+
+      <div className={`max-w-2xl ${top.active && top.image ? "mt-8" : ""}`}>
         <p className="text-sm font-semibold uppercase tracking-wide text-aura-terracotta">For sellers</p>
         <h1 className="mt-1 font-display text-3xl font-bold leading-tight text-aura-ink sm:text-4xl">Sell your products on {brand.name}</h1>
         <p className="mt-3 text-base leading-7 text-aura-muted">
@@ -48,7 +50,7 @@ export default async function SellPage() {
         </ol>
       )}
 
-      <div className="mt-10">
+      <div id="apply" className="mt-10 scroll-mt-28">
         {seller ? (
           <div className="rounded-xl border border-black/5 bg-white p-6">
             <p className="font-semibold text-aura-ink">You&rsquo;re signed in as {seller.storeName}.</p>
@@ -66,5 +68,22 @@ export default async function SellPage() {
         )}
       </div>
     </div>
+  );
+}
+
+function SellTopBanner({ banner }: { banner: SellBanner }) {
+  const pic = (
+    <picture className="block">
+      {banner.mobileImage && <source media="(max-width: 639px)" srcSet={banner.mobileImage} />}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={banner.image} alt={banner.alt} className="h-auto w-full rounded-2xl" />
+    </picture>
+  );
+  if (!banner.link) return pic;
+  const external = /^https?:/i.test(banner.link);
+  return (
+    <a href={banner.link} className="block overflow-hidden rounded-2xl transition hover:opacity-95" {...(external ? { target: "_blank", rel: "noreferrer" } : {})}>
+      {pic}
+    </a>
   );
 }

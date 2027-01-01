@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Copy, LoaderCircle, Search, Trash2 } from "lucide-react";
 import { Button, Field, ImageDrop, Modal, Toggle, inputCls } from "@/components/admin/ui";
 import { useAdmin } from "@/components/admin/AdminContext";
-import { DEFAULT_SELL_GUIDE, DEFAULT_SELLER_BANNER, formatPrice } from "@/data/products";
+import { DEFAULT_SELL_BANNER, DEFAULT_SELL_GUIDE, DEFAULT_SELLER_BANNER, formatPrice } from "@/data/products";
 import { SELLER_STATUS_LABEL, type SellerSelf, type SellerStatus } from "@/data/sellers";
 
 type Row = SellerSelf & {
@@ -85,6 +85,8 @@ export default function SellersView() {
       </section>
 
       <BannerEditor />
+
+      <SellTopBannerEditor />
 
       <SellGuideEditor />
 
@@ -442,6 +444,55 @@ function SellGuideEditor() {
       <div className="mt-4">
         <Field label="What the picture says" hint="Read out to shoppers who use a screen reader.">
           <input className={inputCls} value={g.alt} onChange={(e) => set({ alt: e.target.value })} maxLength={300} />
+        </Field>
+      </div>
+    </section>
+  );
+}
+
+/** The banner at the very top of the public Sell on EVERSELL page */
+function SellTopBannerEditor() {
+  const { content, update, library } = useAdmin();
+  const b = content.sellBanner;
+  const set = (patch: Partial<typeof b>) => update((d) => void Object.assign(d.sellBanner, patch));
+  return (
+    <section className="rounded-xl border border-black/5 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-aura-ink">&ldquo;Sell on EVERSELL&rdquo; page top banner</p>
+          <p className="text-xs text-aura-muted">
+            Shown at the very top of the{" "}
+            <a href="/sell" target="_blank" rel="noreferrer" className="font-semibold text-aura-emerald hover:underline">
+              sell page
+            </a>
+            , above &ldquo;For sellers&rdquo;. Use it for offers or news for sellers.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button type="button" className="text-xs font-semibold text-aura-emerald hover:underline" onClick={() => set({ ...DEFAULT_SELL_BANNER })}>
+            Use the default
+          </button>
+          <Toggle label="Show sell page top banner" checked={b.active} onChange={(v) => set({ active: v })} onLabel="Shown" offLabel="Hidden" />
+        </div>
+      </div>
+      <div className={`mt-4 grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] ${b.active ? "" : "opacity-60"}`}>
+        <div>
+          <span className="mb-1.5 block text-sm font-semibold text-aura-ink">Computer picture</span>
+          <ImageDrop value={b.image} onChange={(v) => set({ image: v })} category="" library={library} className="aspect-[4/1]" label="Sell page top banner" />
+          <p className="mt-1 text-xs text-aura-muted">Wide, about 1600 × 420.</p>
+        </div>
+        <div className="max-w-[220px]">
+          <span className="mb-1.5 block text-sm font-semibold text-aura-ink">Phone picture</span>
+          <ImageDrop value={b.mobileImage} onChange={(v) => set({ mobileImage: v })} category="" library={library} className="aspect-[9/8]" label="Sell page top banner for phones" />
+          <p className="mt-1 text-xs text-aura-muted">About 720 × 640. Leave empty to use the computer picture.</p>
+        </div>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Field label="Link when clicked" hint={<>&ldquo;#apply&rdquo; scrolls to the seller form. A page like /products, or a full https:// link, also works. Leave empty for no link.</>}>
+          <input className={inputCls} value={b.link} onChange={(e) => set({ link: e.target.value })} maxLength={300} placeholder="#apply" />
+        </Field>
+        <Field label="What the banner says" hint="Read out to shoppers who use a screen reader.">
+          <input className={inputCls} value={b.alt} onChange={(e) => set({ alt: e.target.value })} maxLength={300} />
         </Field>
       </div>
     </section>
