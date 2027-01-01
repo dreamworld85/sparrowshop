@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { LoaderCircle, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Eye, LoaderCircle, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { Button, Field, ImageDrop, Modal, Toggle, inputCls } from "@/components/admin/ui";
-import { buildVariants, slugify, type Product, type ProductOption } from "@/data/products";
+import { buildVariants, formatPrice, slugify, type Product, type ProductOption } from "@/data/products";
 import { GST_RATES } from "@/data/gst";
-import type { Listing } from "@/data/sellers";
+import { shopPrice, type Listing } from "@/data/sellers";
+import ProductPreview from "@/components/seller/ProductPreview";
 import type { SellerDashboard } from "@/lib/seller-data";
 
 const UPLOAD = "/api/seller/upload";
@@ -40,12 +41,17 @@ export default function ListingEditor({
   listing,
   categories,
   stock,
+  commission,
+  storeName,
   onClose,
   onSaved,
 }: {
   listing: Listing | null;
   categories: Cat[];
   stock: Record<string, number>;
+  /** EVERSELL's commission %, added on top of the seller's price in the shop */
+  commission: number;
+  storeName: string;
   onClose: () => void;
   onSaved: (msg: string) => void;
 }) {
@@ -86,6 +92,16 @@ export default function ListingEditor({
   };
 
   const live = !!listing?.live;
+  const [preview, setPreview] = useState(false);
+  /** the product as it would be saved */
+  const current = (): Product => ({
+    ...p,
+    category: other ? "" : p.category,
+    suggestedCategory: other && suggest.main.trim() ? { main: suggest.main.trim(), sub: suggest.sub.trim() } : undefined,
+    options,
+    variants,
+    highlights: highlights.split("\n").map((h) => h.trim()).filter(Boolean),
+  });
   const save = async (submit: boolean) => {
     setError("");
     setBusy(submit ? "submit" : "draft");
@@ -129,6 +145,9 @@ export default function ListingEditor({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
+          <Button variant="outline" onClick={() => setPreview(true)}>
+            <Eye className="h-4 w-4" /> Preview
+          </Button>
           <Button variant="outline" onClick={() => save(false)} disabled={!!busy}>
             {busy === "draft" && <LoaderCircle className="h-4 w-4 animate-spin" />} Save draft
           </Button>
@@ -138,6 +157,15 @@ export default function ListingEditor({
         </>
       }
     >
+      {preview && (
+        <ProductPreview
+          product={current()}
+          rate={commission}
+          storeName={storeName}
+          categoryLabel={other ? [suggest.main, suggest.sub].filter(Boolean).join(" › ") : categories.find((c) => c.id === p.category)?.label}
+          onClose={() => setPreview(false)}
+        />
+      )}
       <div className="space-y-6">
         {listing?.status === "rejected" && listing.reviewNote && (
           <p className="flex gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -281,13 +309,20 @@ export default function ListingEditor({
             </div>
           ))}
 
-          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
-            Enter every price <b>including GST</b>. Shoppers pay exactly this price; no GST is added at checkout.
-          </p>
+          <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
+            <p>
+              Enter every price <b>including GST</b>. No GST is added at checkout.
+            </p>
+            <p className="mt-1">
+              EVERSELL adds its <b>{commission}% commission</b> on top of your selling price, so shoppers see a slightly higher price, and you get the full price you enter. For example, your price{" "}
+              {formatPrice(1000)} shows as <b>{formatPrice(shopPrice(1000, commission))}</b> on the shop. The shop price never goes above the MRP.
+            </p>
+          </div>
           {variants.length === 0 ? (
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              <Field label="Selling price incl. GST (₹)">
+              <Field label="Your selling price incl. GST (₹)">
                 <input className={inputCls} type="number" min={0} value={p.price || ""} onChange={(e) => set({ price: Number(e.target.value) })} />
+                <ShopPriceNote price={p.price} mrp={p.mrp} rate={commission} />
               </Field>
               <Field label="MRP incl. GST (₹)" hint="The price before discount.">
                 <input className={inputCls} type="number" min={0} value={p.mrp || ""} onChange={(e) => set({ mrp: Number(e.target.value) })} />
@@ -302,8 +337,9 @@ export default function ListingEditor({
                 <thead className="text-left text-xs text-aura-muted">
                   <tr>
                     <th className="py-1.5 font-semibold">Option</th>
-                    <th className="py-1.5 font-semibold">Price ₹ incl. GST</th>
+                    <th className="py-1.5 font-semibold">Your price ₹ incl. GST</th>
                     <th className="py-1.5 font-semibold">MRP ₹ incl. GST</th>
+                    <th className="py-1.5 font-semibold">Shop price (+{commission}%)</th>
                     <th className="py-1.5 font-semibold">SKU</th>
                     <th className="py-1.5 font-semibold">Stock</th>
                   </tr>
@@ -320,6 +356,7 @@ export default function ListingEditor({
                         <td className="py-2 pr-2">
                           <input className={`${inputCls} h-9 min-w-[5rem]`} type="number" min={0} value={v.mrp || ""} onChange={(e) => setVariant(v.values, { mrp: Number(e.target.value) })} />
                         </td>
+                        <td className="whitespace-nowrap py-2 pr-2 font-semibold text-aura-ink">{v.price > 0 ? formatPrice(shopPrice(v.price, commission, v.mrp)) : "—"}</td>
                         <td className="py-2 pr-2">
                           <input className={`${inputCls} h-9 min-w-[5rem]`} value={v.sku ?? ""} onChange={(e) => setVariant(v.values, { sku: e.target.value })} maxLength={60} />
                         </td>
@@ -360,5 +397,18 @@ export default function ListingEditor({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Under the price box: what shoppers will pay once the commission is added */
+function ShopPriceNote({ price, mrp, rate }: { price: number; mrp: number; rate: number }) {
+  if (!(price > 0)) return null;
+  const shop = shopPrice(price, rate, mrp);
+  const capped = shop < Math.round(price * (1 + rate / 100));
+  return (
+    <span className="mt-1 block text-xs text-aura-muted">
+      Shop price: <b className="text-aura-ink">{formatPrice(shop)}</b> (your price + {rate}%). You get {formatPrice(price)}.
+      {capped && <span className="block text-amber-700">Kept at the MRP: shop prices can&rsquo;t go above the MRP.</span>}
+    </span>
   );
 }

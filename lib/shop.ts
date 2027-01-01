@@ -1,20 +1,29 @@
 import { readContent, readInventory, readListings, readOrders, readSellers } from "@/lib/content";
 import { toStorefront, type Product, type StoreContent } from "@/data/products";
 import { reviewStats } from "@/lib/reviews";
+import { commissionOf, withCommission } from "@/data/sellers";
 import { computeQuote, type CartLine, type Order, type PaymentMethod } from "@/data/orders";
 
-/** Approved products of approved marketplace sellers, as shop products */
-export async function sellerProducts(): Promise<Product[]> {
+/**
+ * Approved products of approved marketplace sellers, as shop products.
+ * Shoppers see the seller's price plus EVERSELL's commission (see withCommission).
+ */
+export async function sellerProducts(defaultRate: number): Promise<Product[]> {
   const [sellers, listings] = await Promise.all([readSellers(), readListings()]);
   const ok = new Map(sellers.filter((s) => s.status === "approved").map((s) => [s.id, s]));
   return listings
     .filter((l) => l.live && !l.paused && ok.has(l.sellerId))
-    .map((l) => ({ ...l.live!, id: l.id, status: "live" as const, sellerId: l.sellerId, soldBy: ok.get(l.sellerId)!.storeName }));
+    .map((l) => {
+      const seller = ok.get(l.sellerId)!;
+      const live = withCommission(l.live!, commissionOf(seller, defaultRate));
+      return { ...live, id: l.id, status: "live" as const, sellerId: l.sellerId, soldBy: seller.storeName };
+    });
 }
 
 /** Everything the shop pages need, read fresh from disk. Seller products sit alongside EVERSELL's own. */
 export async function loadShop() {
-  const [own, inventory, fromSellers, orders] = await Promise.all([readContent(), readInventory(), sellerProducts(), readOrders().catch(() => [])]);
+  const [own, inventory, orders] = await Promise.all([readContent(), readInventory(), readOrders().catch(() => [])]);
+  const fromSellers = await sellerProducts(own.settings.sellerCommission);
   // products with published buyer reviews show their real stars and review count
   const stats = reviewStats(orders);
   const withStats = (p: Product): Product => {

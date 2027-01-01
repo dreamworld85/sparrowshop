@@ -316,7 +316,7 @@ export interface SellerNotice {
 
 export const DEFAULT_SELLER_NOTICE: SellerNotice = {
   active: true,
-  text: "All prices must include GST. Shoppers pay exactly the price you enter, and no GST is added at checkout. Please check your products and update any price that doesn't include GST.",
+  text: "Enter all prices including GST. EVERSELL adds its {commission} commission on top of your selling price, so shoppers see a slightly higher price and you are paid the full price you entered. Please check your products and update any price that doesn't include GST.",
 };
 
 export interface SellBanner {
@@ -1077,11 +1077,14 @@ function normalizeSellBanner(raw: unknown): SellBanner {
   };
 }
 
+const OLD_SELLER_NOTICE =
+  "All prices must include GST. Shoppers pay exactly the price you enter, and no GST is added at checkout. Please check your products and update any price that doesn't include GST.";
+
 function normalizeSellerNotice(raw: unknown): SellerNotice {
   if (!raw || typeof raw !== "object") return { ...DEFAULT_SELLER_NOTICE };
   const b = raw as Record<string, unknown>;
-  return {
-    active: b.active !== false,
-    text: typeof b.text === "string" ? b.text.trim().slice(0, 400) : DEFAULT_SELLER_NOTICE.text,
-  };
+  let text = typeof b.text === "string" ? b.text.trim().slice(0, 400) : DEFAULT_SELLER_NOTICE.text;
+  // the first version of this notice said no commission is added; move it to the current wording
+  if (text === OLD_SELLER_NOTICE) text = DEFAULT_SELLER_NOTICE.text;
+  return { active: b.active !== false, text };
 }

@@ -5,6 +5,7 @@ import {
   Boxes,
   ClipboardList,
   ExternalLink,
+  Eye,
   Hourglass,
   Info,
   LayoutDashboard,
@@ -25,10 +26,11 @@ import Logo, { logoFor } from "@/components/Logo";
 import SmartImage from "@/components/SmartImage";
 import { Button, Field, Modal, inputCls } from "@/components/admin/ui";
 import ListingEditor from "@/components/seller/ListingEditor";
+import ProductPreview from "@/components/seller/ProductPreview";
 import { INDIAN_STATES, formatPrice, hasVariants, type Product } from "@/data/products";
 import type { Appearance } from "@/data/theme";
 import { ORDER_STATUS_LABEL } from "@/data/orders";
-import { LISTING_STATUS_LABEL, SELLER_STATUS_LABEL, type FulfilStatus, type Listing, type SellerOrder } from "@/data/sellers";
+import { LISTING_STATUS_LABEL, SELLER_STATUS_LABEL, shopPrice, type FulfilStatus, type Listing, type SellerOrder } from "@/data/sellers";
 import type { SellerDashboard } from "@/lib/seller-data";
 
 type Tab = "overview" | "products" | "inventory" | "orders" | "earnings" | "profile";
@@ -116,7 +118,7 @@ export default function SellerApp({ initial, appearance, brandName }: { initial:
 
       {!approved ? (
         <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-          <SellerNotice notice={data.notice} />
+          <SellerNotice notice={data.notice} rate={data.commission} />
           <SellerBanner banner={data.banner} />
           <StatusCard status={s.status} note={s.statusNote} brandName={brandName} />
           <ProfileView data={data} onSaved={(m) => (say(m), refresh())} />
@@ -140,11 +142,11 @@ export default function SellerApp({ initial, appearance, brandName }: { initial:
               })}
             </nav>
             <p className="mt-6 rounded-lg bg-white p-3 text-xs leading-5 text-aura-muted">
-              Commission: <b className="text-aura-ink">{data.commission}%</b> of each delivered sale.
+              EVERSELL commission: <b className="text-aura-ink">{data.commission}%</b>, added on top of your price. You get your full price.
             </p>
           </aside>
           <main className="min-w-0 flex-1">
-            <SellerNotice notice={data.notice} className="mb-5" />
+            <SellerNotice notice={data.notice} rate={data.commission} className="mb-5" />
             {tab === "overview" && <OverviewView data={data} go={go} />}
             {tab === "products" && <ProductsView data={data} refresh={refresh} say={say} />}
             {tab === "inventory" && <InventoryView data={data} refresh={refresh} say={say} />}
@@ -196,12 +198,12 @@ function Stat({ label, value, sub, onClick }: { label: string; value: string | n
 }
 
 /** The notice bar set in Admin → Sellers, e.g. about GST in prices */
-function SellerNotice({ notice, className = "" }: { notice: SellerDashboard["notice"]; className?: string }) {
+function SellerNotice({ notice, rate, className = "" }: { notice: SellerDashboard["notice"]; rate: number; className?: string }) {
   if (!notice.active || !notice.text) return null;
   return (
     <div role="note" className={`flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950 ${className}`}>
       <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-      <p>{notice.text}</p>
+      <p>{notice.text.split("{commission}").join(`${rate}%`)}</p>
     </div>
   );
 }
@@ -316,6 +318,7 @@ function ProductsView({ data, refresh, say }: { data: SellerDashboard; refresh: 
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "live" | "review" | "fix" | "draft">("all");
   const [confirmDel, setConfirmDel] = useState<Listing | null>(null);
+  const [previewing, setPreviewing] = useState<Listing | null>(null);
   const cat = useMemo(() => new Map(data.categories.map((c) => [c.id, c.label])), [data.categories]);
   const list = data.listings.filter((l) => {
     const t = q.trim().toLowerCase();
@@ -389,12 +392,15 @@ function ProductsView({ data, refresh, say }: { data: SellerDashboard; refresh: 
                   <p className="truncate font-semibold text-aura-ink">{l.draft.title || "Untitled product"}</p>
                   <p className="text-xs text-aura-muted">
                     {l.draft.suggestedCategory ? `New category asked: ${[l.draft.suggestedCategory.main, l.draft.suggestedCategory.sub].filter(Boolean).join(" › ")}` : (cat.get(l.draft.category) ?? "No category")} · {hasVariants(p) ? "from " : ""}
-                    {formatPrice(price)} · {totalStock(l.draft, data.stock)} in stock
+                    {formatPrice(price)} (shop {formatPrice(shopPrice(price, data.commission, hasVariants(p) ? p.variants.find((v) => v.price === price)?.mrp : p.mrp))}) · {totalStock(l.draft, data.stock)} in stock
                   </p>
                   {l.status === "rejected" && l.reviewNote && <p className="mt-1 text-xs font-medium text-amber-800">Changes needed: {l.reviewNote}</p>}
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${chip.cls}`}>{chip.text}</span>
                 <div className="ml-auto flex shrink-0 items-center gap-1">
+                  <button onClick={() => setPreviewing(l)} aria-label="Preview" title="See how shoppers will see it" className="grid h-9 w-9 place-items-center rounded-lg text-aura-muted hover:bg-black/5 hover:text-aura-ink">
+                    <Eye className="h-4 w-4" />
+                  </button>
                   <Button variant="outline" className="h-9" onClick={() => setEditing(l)}>
                     <Pencil className="h-4 w-4" /> Edit
                   </Button>
@@ -428,12 +434,23 @@ function ProductsView({ data, refresh, say }: { data: SellerDashboard; refresh: 
           listing={editing === "new" ? null : editing}
           categories={data.categories}
           stock={data.stock}
+          commission={data.commission}
+          storeName={data.seller.storeName}
           onClose={() => setEditing(null)}
           onSaved={(m) => {
             setEditing(null);
             say(m);
             refresh();
           }}
+        />
+      )}
+      {previewing && (
+        <ProductPreview
+          product={previewing.draft}
+          rate={data.commission}
+          storeName={data.seller.storeName}
+          categoryLabel={previewing.draft.suggestedCategory ? [previewing.draft.suggestedCategory.main, previewing.draft.suggestedCategory.sub].filter(Boolean).join(" › ") : cat.get(previewing.draft.category)}
+          onClose={() => setPreviewing(null)}
         />
       )}
       {confirmDel && (
@@ -625,7 +642,9 @@ function OrdersView({ data, refresh, say }: { data: SellerDashboard; refresh: ()
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-aura-ink">{l.title}</span>
                         <span className="text-xs text-aura-muted">
-                          {l.variantLabel ? `${l.variantLabel} · ` : ""}Qty {l.qty} · {formatPrice(l.price)} each{l.sku ? ` · SKU ${l.sku}` : ""}
+                          {l.variantLabel ? `${l.variantLabel} · ` : ""}Qty {l.qty} · {formatPrice(l.price)} each
+                          {l.yourPrice !== undefined && l.yourPrice !== l.price ? ` (you get ${formatPrice(l.yourPrice)})` : ""}
+                          {l.sku ? ` · SKU ${l.sku}` : ""}
                         </span>
                       </span>
                       {l.fulfil && (
@@ -719,7 +738,7 @@ function EarningsView({ data }: { data: SellerDashboard }) {
       <div>
         <h1 className="text-2xl font-bold text-aura-ink">Earnings</h1>
         <p className="text-sm text-aura-muted">
-          You earn the sale price minus {data.commission}% commission once an item is delivered. {`Payouts are sent to your bank account.`}
+          You earn your own selling price for each item once it is delivered. EVERSELL&rsquo;s {data.commission}% commission is added on top of your price, so shoppers pay it, not you. Payouts are sent to your bank account.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

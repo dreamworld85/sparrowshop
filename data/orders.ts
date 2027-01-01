@@ -73,6 +73,8 @@ export interface OrderItem {
   sellerId?: string;
   /** Commission % EVERSELL keeps on this item, fixed when the order is placed */
   commissionRate?: number;
+  /** The seller's own price for one (before EVERSELL's commission was added); what the seller is paid */
+  sellerPrice?: number;
   /** The seller's packing / shipping progress for this item */
   fulfil?: { status: "packed" | "shipped" | "delivered"; at: number; courier?: string; number?: string; url?: string };
 }

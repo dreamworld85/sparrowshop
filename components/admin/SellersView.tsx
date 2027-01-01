@@ -76,7 +76,7 @@ export default function SellersView() {
       <section className="grid gap-4 rounded-xl border border-black/5 bg-white p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
         <div>
           <p className="text-sm font-semibold text-aura-ink">Marketplace settings</p>
-          <p className="text-xs text-aura-muted">The default commission applies to sellers without their own rate. It is fixed on each order when it&rsquo;s placed.</p>
+          <p className="text-xs text-aura-muted">The commission is added on top of each seller&rsquo;s price in the shop, and the seller gets their full price. The default applies to sellers without their own rate. It is fixed on each order when it&rsquo;s placed.</p>
           {ownRate.length > 0 && (
             <p className="mt-1 text-xs text-aura-ink">
               {ownRate.length} seller{ownRate.length > 1 ? "s have their own rate" : " has an own rate"}.{" "}
@@ -533,7 +533,7 @@ function NoticeEditor() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-aura-ink">Notice to sellers</p>
-          <p className="text-xs text-aura-muted">A yellow bar at the top of every seller&rsquo;s dashboard, on every page of it.</p>
+          <p className="text-xs text-aura-muted">A yellow bar at the top of every seller&rsquo;s dashboard, on every page of it. &#123;commission&#125; shows the seller&rsquo;s commission, e.g. 2%.</p>
         </div>
         <div className="flex items-center gap-3">
           <button type="button" className="text-xs font-semibold text-aura-emerald hover:underline" onClick={() => set({ ...DEFAULT_SELLER_NOTICE })}>

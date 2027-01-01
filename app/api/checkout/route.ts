@@ -1,7 +1,8 @@
 import { notifyOrder } from "@/lib/order-notify";
 import { randomBytes } from "crypto";
-import { tx, readOrders, readSellers } from "@/lib/content";
-import { commissionOf } from "@/data/sellers";
+import { tx, readListings, readOrders, readSellers } from "@/lib/content";
+import { commissionOf, sellerUnitPrice } from "@/data/sellers";
+import type { Product } from "@/data/products";
 import { deductStock, expireUnpaid, newOrderId, quoteFor } from "@/lib/shop";
 import { currentCustomer } from "@/lib/customer-auth";
 import { createRazorpayOrder, razorpayKeys } from "@/lib/razorpay";
@@ -76,9 +77,17 @@ export async function POST(req: Request) {
   // marketplace items keep the commission rate that applied when the order was placed
   const sellerIds = new Set(quote.lines.map((l) => l.sellerId).filter((x): x is string => !!x));
   const rates = new Map<string, number>();
+  // the seller's own price of each item (the shop price has EVERSELL's commission added on top)
+  const ownPrice = new Map<string, Product>();
   if (sellerIds.size) {
-    for (const s of await readSellers()) if (sellerIds.has(s.id)) rates.set(s.id, commissionOf(s, content.settings.sellerCommission));
+    const [sellers, listings] = await Promise.all([readSellers(), readListings()]);
+    for (const s of sellers) if (sellerIds.has(s.id)) rates.set(s.id, commissionOf(s, content.settings.sellerCommission));
+    for (const l of listings) if (l.live && sellerIds.has(l.sellerId)) ownPrice.set(l.id, l.live);
   }
+  const sellerPriceOf = (productId: string, variantId?: string) => {
+    const p = ownPrice.get(productId);
+    return p ? sellerUnitPrice(p, variantId) : undefined;
+  };
 
   const now = Date.now();
   const result = await tx(
@@ -94,7 +103,16 @@ export async function POST(req: Request) {
         ...(billing ? { billing } : {}),
         ...(buyerGstin ? { buyerGstin } : {}),
         items: quote.lines.map(({ key: _k, available: _a, problem: _p, ...it }) =>
-          it.sellerId ? { ...it, commissionRate: rates.get(it.sellerId) ?? content.settings.sellerCommission } : it
+          it.sellerId
+            ? (() => {
+                const own = sellerPriceOf(it.productId, it.variantId);
+                return {
+                  ...it,
+                  commissionRate: rates.get(it.sellerId) ?? content.settings.sellerCommission,
+                  ...(typeof own === "number" && own > 0 ? { sellerPrice: Math.min(own, it.price) } : {}),
+                };
+              })()
+            : it
         ),
         mrpTotal: quote.mrpTotal,
         subtotal: quote.subtotal,

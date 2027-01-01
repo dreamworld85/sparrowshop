@@ -119,7 +119,7 @@ export default function SellerSignup({ brandName, commission }: { brandName: str
         </L>
       </Section>
 
-      <Section title="Bank details for payouts" note="We pay your earnings (sale price minus commission) to this account. Only EVERSELL admins can see it.">
+      <Section title="Bank details for payouts" note="We pay your earnings (your own selling price for each delivered item) to this account. Only EVERSELL admins can see it.">
         <L label="Account holder name" span>
           <input className={inputCls} value={f.bank.holder} onChange={(e) => setBank({ holder: e.target.value })} maxLength={100} required />
         </L>
@@ -141,7 +141,7 @@ export default function SellerSignup({ brandName, commission }: { brandName: str
         <input type="checkbox" className="mt-1 h-4 w-4 accent-aura-emerald" checked={f.agree} onChange={(e) => set({ agree: e.target.checked })} />
         <span>
           I agree to sell on {brandName} on its terms: every product is checked before it goes live, I pack and ship my orders on time, and {brandName} keeps a{" "}
-          {commission}% commission on each delivered sale. The rest is paid out to the bank account above.
+          EVERSELL adds a {commission}% commission on top of your selling price, so shoppers pay a little more and you get your full price for every delivered sale, paid to the bank account above.
         </span>
       </label>
 

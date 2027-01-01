@@ -210,6 +210,32 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export const commissionOf = (s: Pick<Seller, "commission">, fallback: number) =>
   typeof s.commission === "number" ? s.commission : fallback;
 
+/**
+ * What shoppers pay for a seller's item: the seller's price plus EVERSELL's commission,
+ * rounded to whole rupees. It never goes above the MRP (selling above MRP isn't allowed),
+ * so when the seller's price is already close to the MRP the shop price stops at the MRP.
+ */
+export function shopPrice(sellerPrice: number, rate: number, mrp = 0) {
+  if (!(sellerPrice > 0)) return sellerPrice;
+  const up = Math.round(sellerPrice * (1 + Math.max(0, rate) / 100));
+  return mrp >= sellerPrice && up > mrp ? mrp : up;
+}
+
+/** A seller's product as the shop shows it: every price with the commission added, MRP unchanged */
+export function withCommission(p: Product, rate: number): Product {
+  return {
+    ...p,
+    price: shopPrice(p.price, rate, p.mrp),
+    variants: p.variants.map((v) => ({ ...v, price: shopPrice(v.price, rate, v.mrp) })),
+  };
+}
+
+/** The seller's own price for one item of their product (a variant's price, or the product's) */
+export function sellerUnitPrice(p: Product, variantId?: string) {
+  const v = variantId ? p.variants.find((x) => x.id === variantId) : undefined;
+  return v ? v.price : p.price;
+}
+
 export type FulfilStatus = "packed" | "shipped" | "delivered";
 export const FULFIL_STEPS: FulfilStatus[] = ["packed", "shipped", "delivered"];
 
@@ -221,8 +247,10 @@ export function sellerLines(o: Order, sellerId: string) {
     .map(({ it, index }) => {
       const gross = round2(it.price * it.qty);
       const rate = it.commissionRate ?? DEFAULT_COMMISSION;
-      const commission = round2((gross * rate) / 100);
-      return { item: it, index, gross, rate, commission, net: round2(gross - commission) };
+      // newer orders: commission was added on top of the seller's price, so the seller gets their own price
+      // older orders: commission was taken out of the sale price
+      const net = typeof it.sellerPrice === "number" ? Math.min(gross, round2(it.sellerPrice * it.qty)) : round2(gross - (gross * rate) / 100);
+      return { item: it, index, gross, rate, commission: round2(gross - net), net };
     });
 }
 
@@ -278,6 +306,8 @@ export function sellerOrderView(o: Order, sellerId: string) {
       image: l.item.image,
       qty: l.item.qty,
       price: l.item.price,
+      /** the seller's own price for one (what they get), when known */
+      yourPrice: typeof l.item.sellerPrice === "number" ? l.item.sellerPrice : undefined,
       sku: l.item.sku,
       gross: l.gross,
       commission: l.commission,
